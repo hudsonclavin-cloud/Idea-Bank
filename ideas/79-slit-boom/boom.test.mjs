@@ -230,14 +230,22 @@ test('second moment of the arc used for the grip row matches a numerical integra
   }
 });
 
-test('lambda is about 3.24 R^2 / t for a narrow slit (the page quotes it)', () => {
-  let worst = 0;
-  for (const R of [8, 12, 16]) for (const t of [0.85, 1.2]) {
-    const s = B.section({ R, t, g: 1.2 });
-    worst = Math.max(worst, Math.abs(s.lam / ((3.24 * R * R) / t) - 1));
+test('lambda: 3.24 R^2/t as the slit closes, about 2.8 to 3.1 R^2/t for the page\'s narrow slits, smaller as the slit widens', () => {
+  // the zero-slit limit, from the closed forms with a = pi: Cw = t R^5 pi (2 pi^2/3 - 4), Jo = 2 pi R t^3 / 3
+  const nu = B.DEFAULTS.nu, EG = 2 * (1 + nu);
+  const zero = Math.sqrt((EG * Math.PI * (2 * Math.PI ** 2 / 3 - 4)) / ((2 * Math.PI) / 3));
+  assert.ok(Math.abs(zero - 3.243) < 0.002, 'zero-slit limit ' + zero);
+  let lo = Infinity, hi = 0, nn = 0;
+  for (const R of [8, 10, 12, 14, 16]) for (const t of [0.85, 1, 1.2, 1.4, 1.6]) {
+    for (const g of [1.2, 2]) { const s = B.section({ R, t, g }), v = (s.lam * t) / (R * R); lo = Math.min(lo, v); hi = Math.max(hi, v); nn++; }
+    let prev = Infinity;
+    for (const g of [1.2, 2, 5, 10, 20, 30]) { const s = B.section({ R, t, g }), v = (s.lam * t) / (R * R); assert.ok(v < prev + 1e-12 && v < zero, `lambda t/R^2 must shrink as the slit widens: ${R},${t},${g}`); prev = v; }
   }
-  assert.ok(worst < 0.12, 'largest deviation found ' + worst);
-  console.log('lambda vs 3.24 R^2/t, largest deviation found', worst.toFixed(3));
+  assert.equal(nn, 50);
+  assert.ok(lo > 2.75 && hi < 3.15, `narrow-slit range found ${lo.toFixed(3)} to ${hi.toFixed(3)}`);
+  const d = B.section({});
+  assert.ok(Math.abs((d.lam * d.t) / (d.R * d.R) - 2.89) < 0.01, 'the default sits at 2.89 R^2/t, 11% under 3.24');
+  console.log('lambda t/R^2 over the narrow-slit grid (50 cases): found', lo.toFixed(3), 'to', hi.toFixed(3), '; zero-slit limit', zero.toFixed(3));
 });
 
 test('the page files exist, load nothing from the network and declare a viewport', () => {
@@ -247,4 +255,76 @@ test('the page files exist, load nothing from the network and declare a viewport
   for (const f of ['boom.js', 'app.js', 'style.css']) assert.ok(fs.existsSync(path.join(here, f)));
   const app = fs.readFileSync(path.join(here, 'app.js'), 'utf8').replace('http://www.w3.org/2000/svg', ''); // the SVG namespace is a name, not a request
   assert.doesNotMatch(app, /fetch\(|XMLHttpRequest|https?:\/\//);
+});
+
+/* ---------------------------------------------------------------- the shell-element check (shellcheck.json) */
+const shell = JSON.parse(fs.readFileSync(path.join(here, 'shellcheck.json'), 'utf8'));
+const shellRows = shell.points.map((p) => {
+  const st = B.stiffness({ R: p.R, t: p.t, L: p.L, g: p.g });
+  return { p, st, cap: p.capped / st.cappedRaw, bare: p.bare / st.cantRaw, hand: p.hand / st.axisRaw };
+});
+
+test('shell-element check: beam theory is at or above the shell in 155 of 156 comparisons, and the default sits at 0.87, 0.96, 0.89', () => {
+  assert.equal(shellRows.length, 52);
+  assert.equal(shellRows.filter((r) => r.p.set === 'random').length, 40);
+  let above = 0, n = 0, worst = 0;
+  for (const r of shellRows) for (const x of [r.cap, r.bare, r.hand]) { n++; if (x > 1) above++; worst = Math.max(worst, x); }
+  assert.equal(n, 156);
+  assert.equal(above, 1, 'comparisons with the shell above beam theory');
+  assert.ok(worst < 1.002, 'largest shell/beam ratio found ' + worst);
+  const d = shellRows.find((r) => r.p.R === 10 && r.p.t === 1 && r.p.L === 150 && r.p.g === 2);
+  assert.ok(Math.abs(d.cap - 0.87) < 0.005 && Math.abs(d.bare - 0.96) < 0.005 && Math.abs(d.hand - 0.89) < 0.005, [d.cap, d.bare, d.hand].join(' '));
+  // the shares of the closed tube that the README and the tagline quote
+  assert.ok(Math.abs(d.p.capped / d.st.closed - 0.127) < 0.0005, 'capped share ' + d.p.capped / d.st.closed);
+  assert.ok(Math.abs(d.p.bare / d.st.closed - 0.038) < 0.0005);
+  assert.ok(Math.abs(d.p.hand / d.st.closed - 0.099) < 0.0005);
+});
+
+test('shell-element check: the largest overstatements found, and where the page marks its rows as upper limits', () => {
+  const minOf = (k) => Math.min(...shellRows.map((r) => r[k]));
+  // the page quotes 0.13 to 0.98 for the marked region; the README quotes the factors 7.6, 3.3 and 5.8
+  assert.ok(Math.abs(1 / minOf('cap') - 7.6) < 0.05 && Math.abs(1 / minOf('bare') - 3.3) < 0.05 && Math.abs(1 / minOf('hand') - 5.8) < 0.05, [minOf('cap'), minOf('bare'), minOf('hand')].join(' '));
+  const flagged = shellRows.filter((r) => r.st.shortTube), rest = shellRows.filter((r) => !r.st.shortTube);
+  assert.equal(flagged.length, 36);
+  assert.equal(flagged.filter((r) => r.p.set === 'random').length, 27);
+  const all = flagged.flatMap((r) => [r.cap, r.bare, r.hand]);
+  assert.equal(Math.min(...all).toFixed(2), '0.13');
+  assert.equal(Math.max(...all).toFixed(2), '0.98');
+  // every setting where any row came out below 0.8 of beam theory is marked; the unmarked ones were within 20%, 7% and 17%
+  for (const r of shellRows) if (Math.min(r.cap, r.bare, r.hand) < 0.8) assert.ok(r.st.shortTube, `not marked: ${JSON.stringify(r.p)}`);
+  assert.equal(rest.length, 16);
+  assert.ok(Math.min(...rest.map((r) => r.cap)) > 0.8 && Math.min(...rest.map((r) => r.bare)) > 0.93 && Math.min(...rest.map((r) => r.hand)) > 0.83);
+  console.log('shell/beam, unmarked settings (16): capped >', Math.min(...rest.map((r) => r.cap)).toFixed(3), 'bare >', Math.min(...rest.map((r) => r.bare)).toFixed(3), 'hand >', Math.min(...rest.map((r) => r.hand)).toFixed(3));
+  // the default is not marked, a short narrow-slit tube is, a wide slit on the same short tube is not
+  assert.equal(B.stiffness({}).shortTube, false);
+  assert.equal(B.stiffness({ R: 10, L: 80, g: 2 }).shortTube, true);
+  assert.equal(B.stiffness({ R: 16, t: 0.85, L: 160, g: 30 }).shortTube, false);
+});
+
+test('shell-element check: where beam theory exceeds the closed tube, the shell tube is 37% to 80% of the closed one, not 100%', () => {
+  const bound = (key, over) => shellRows.filter((r) => r.st[over]).map((r) => r.p[key] / r.st.closed);
+  const cap = bound('capped', 'cappedOver'), bare = bound('bare', 'cantOver'), hand = bound('hand', 'axisOver');
+  assert.deepEqual([cap.length, bare.length, hand.length], [12, 2, 9]);
+  const all = [...cap, ...bare, ...hand];
+  assert.equal(Math.min(...all).toFixed(2), '0.37');
+  assert.equal(Math.max(...all).toFixed(2), '0.80');
+  assert.ok(shellRows.every((r) => r.st.shortTube || (!r.st.cappedOver && !r.st.cantOver && !r.st.axisOver)), 'a bound-used row is always marked as an upper limit');
+});
+
+test('the README gives a test command that runs, and says the beam-theory rows are upper estimates', () => {
+  const md = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
+  assert.doesNotMatch(md, /node --test ideas\/79-slit-boom\/(?![\w*])/, 'a bare directory argument fails on Node 22');
+  assert.match(md, /node --test ideas\/79-slit-boom\/\*\.test\.mjs/);
+  assert.match(md, /shell-element|shell finite-element/);
+  // the length scale is quoted as about 3 R^2/t, not as 3.2 within 9% (the default is 11% under 3.24)
+  const idx = fs.readFileSync(path.join(here, 'index.html'), 'utf8');
+  for (const [name, txt] of [['README', md.split('## Revision note')[0]], ['index.html', idx]]) {
+    assert.doesNotMatch(txt, /about 3\.2 R/, name + ' still quotes 3.2 R^2/t as the length scale');
+    assert.match(txt, /about 3 R²\/t/, name);
+  }
+  assert.doesNotMatch(md.split('## Revision note')[0], /within 9%/);
+  // the tagline in the README and on the page is the same sentence
+  const tag = (s) => s.match(/Some real deployable booms[^\n<]*/)[0].replace(/<[^>]*>/g, '');
+  assert.equal(tag(md), tag(idx));
+  assert.doesNotMatch(md, /overlapped lip \(the STEM variants that restore/);
 });

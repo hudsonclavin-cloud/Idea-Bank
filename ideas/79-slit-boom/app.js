@@ -22,11 +22,11 @@
     return {
       st,
       rows: [
-        { key: 'closed', name: 'Closed tube', short: 'Closed tube', k: st.closed, note: '' },
-        { key: 'free', name: 'Slit, both ends free to warp', short: 'Slit, ends free', k: st.free, note: 'the textbook answer; no hand holds a tube like this' },
-        { key: 'cant', name: 'Slit, flange root, bare top', short: 'Slit, bare top', k: st.cant, note: st.cantOver ? 'beam theory exceeds the closed tube: bound used' : '' },
-        { key: 'axis', name: 'Slit, bare top, turned about its own axis (a hand does this)', short: '', k: st.axis, note: st.axisOver ? 'beam theory exceeds the closed tube: bound used' : '', table: true },
-        { key: 'capped', name: 'Slit, flange root, cap on top', short: 'Slit, capped', k: st.capped, note: st.cappedOver ? 'beam theory exceeds the closed tube: bound used' : '' },
+        { key: 'closed', name: 'Closed tube', short: 'Closed tube', k: st.closed, kRaw: st.closed, note: '' },
+        { key: 'free', name: 'Slit, both ends free to warp', short: 'Slit, ends free', k: st.free, kRaw: st.free, note: 'the textbook answer; no hand holds a tube like this' },
+        { key: 'cant', name: 'Slit, flange root, bare top', short: 'Slit, bare top', k: st.cant, kRaw: st.cantRaw, upper: st.shortTube, note: st.cantOver ? 'beam theory exceeds the closed tube: the closed value is shown as an upper limit' : '' },
+        { key: 'axis', name: 'Slit, bare top, turned about its own axis (a hand does this)', short: '', k: st.axis, kRaw: st.axisRaw, upper: st.shortTube, note: st.axisOver ? 'beam theory exceeds the closed tube: the closed value is shown as an upper limit' : '', table: true },
+        { key: 'capped', name: 'Slit, flange root, cap on top', short: 'Slit, capped', k: st.capped, kRaw: st.cappedRaw, upper: st.shortTube, note: st.cappedOver ? 'beam theory exceeds the closed tube: the closed value is shown as an upper limit' : '' },
       ],
     };
   }
@@ -50,11 +50,14 @@
       if (row.key === 'capped') g.appendChild(el('rect', { x: cx - (ro + 3) * s, y: top - 4 * s, width: 2 * (ro + 3) * s, height: 4 * s, fill: 'var(--line)', stroke: 'var(--muted)', 'stroke-width': 1 }));
       const kind = row.key;
       const T = torque;
+      // the stripes follow the beam-theory profile; where the table uses the closed-tube bound instead,
+      // scale the profile so the top of the stripe turns by the angle the caption states; then magnify
+      const draw = mag * row.kRaw / row.k;
       for (let q = 0; q < 4; q++) {
         const th0 = 0.5 + (q * Math.PI) / 2;
         let d = '', pen = false;
         for (let n = 0; n <= 60; n++) {
-          const z = (p.L * n) / 60, ph = B.twistAt(p, kind === 'closed' ? 'closed' : kind, T, z);
+          const z = (p.L * n) / 60, ph = draw * B.twistAt(p, kind === 'closed' ? 'closed' : kind, T, z);
           const a = th0 + ph, depth = Math.cos(a);
           if (depth > 0) { d += (pen ? 'L' : 'M') + (cx + ro * s * Math.sin(a)).toFixed(1) + ' ' + (y0 - z * s).toFixed(1) + ' '; pen = true; } else pen = false;
         }
@@ -62,7 +65,7 @@
       }
       const deg = ((T / row.k) * 180) / Math.PI;
       g.appendChild(el('text', { x: cx, y: oy + 18, 'text-anchor': 'middle', 'font-weight': 600 }, row.short));
-      g.appendChild(el('text', { x: cx, y: oy + 36, 'text-anchor': 'middle', class: 'muted' }, 'twists ' + (deg < 0.1 ? deg.toFixed(3) : deg < 10 ? deg.toFixed(1) : deg.toFixed(0)) + '°' + (mag > 1 ? ', drawn ×' + mag : '')));
+      g.appendChild(el('text', { x: cx, y: oy + 36, 'text-anchor': 'middle', class: 'muted' }, 'twists ' + (row.upper ? '≥ ' : '') + (deg < 0.1 ? deg.toFixed(3) : deg < 10 ? deg.toFixed(1) : deg.toFixed(0)) + '°' + (mag > 1 ? ', drawn ×' + mag : '')));
       // section icon: slit at the back of the tube is drawn on the left; the pole is where the section turns about
       const icy = oy + icyrel, k2 = 1.7;
       if (row.key === 'closed') g.appendChild(el('circle', { cx, cy: icy, r: p.R * k2, fill: 'none', stroke, 'stroke-width': Math.max(1.5, p.t * k2) }));
@@ -88,13 +91,15 @@
       const tr = document.createElement('tr');
       const th = document.createElement('th'); th.scope = 'row'; th.textContent = r.name; tr.appendChild(th);
       const deg = ((torque / r.k) * 180) / Math.PI;
-      for (const v of [f3(r.k / 1000), (deg < 0.1 ? deg.toFixed(3) : deg < 10 ? deg.toFixed(1) : deg.toFixed(0)) + '°', pct(r.k / st.closed)]) {
+      const up = r.upper ? '≤ ' : '', lo = r.upper ? '≥ ' : '';
+      for (const v of [up + f3(r.k / 1000), lo + (deg < 0.1 ? deg.toFixed(3) : deg < 10 ? deg.toFixed(1) : deg.toFixed(0)) + '°', up + pct(r.k / st.closed)]) {
         const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
       }
       body.appendChild(tr);
     }
     const notes = [];
     for (const r of rows) if (r.note) notes.push(r.name + ': ' + r.note + '.');
+    if (st.shortTube) notes.push('This tube is short for its radius (under ' + B.SHORT.LoverR + ' radii) with a narrow slit (under one λ), where the shell-element check found the bare, grip and capped beam-theory values too stiff: read those three rows as at most this stiff and at least this twisted. In the 36 settings of that kind it covered, the shell gave 0.13 to 0.98 of the beam value.');
     const big = rows.some((r) => torque / r.k > 0.6);
     if (big) notes.push('Above about 0.6 radian (35°) the linear theory behind these numbers no longer applies; treat that twist as "a lot".');
     $('range-note').textContent = notes.join(' ');
@@ -145,16 +150,20 @@
 
   function geomNote() {
     const p = B.clampParams(P), s = B.section(p), k = B.kit(p), V = (B.volume(k.mesh) / 1000);
-    const bits = ['Slit angle ' + ((s.beta * 180) / Math.PI).toFixed(1) + '°. A slit tube turns about a line ' + (s.e - s.R).toFixed(1) + ' mm beyond the middle of its wall, on the side opposite the slit. The length scale is λ = ' + s.lam.toFixed(0) + ' mm; your tube is ' + (p.L / s.lam).toFixed(2) + ' λ long.'];
+    const bits = [];
+    if (P.g > p.g + 0.05) bits.push('The slit is limited to a half tube at this radius and wall: ' + p.g.toFixed(1) + ' mm, not the ' + P.g.toFixed(1) + ' mm the slider asks for. It is restored if you raise the radius.');
+    bits.push('Slit angle ' + ((s.beta * 180) / Math.PI).toFixed(1) + '°. A slit tube turns about a line ' + (s.e - s.R).toFixed(1) + ' mm beyond the middle of its wall, on the side opposite the slit. The length scale is λ = ' + s.lam.toFixed(0) + ' mm; your tube is ' + (p.L / s.lam).toFixed(2) + ' λ long.');
     if (p.t / p.R > 0.15) bits.push('Wall is ' + (100 * p.t / p.R).toFixed(0) + '% of the radius: thicker than the thin-wall formulas for λ, the cap and the flange cases are meant for, so treat those rows as rough.');
     bits.push('The kit is ' + V.toFixed(0) + ' cm³ of plastic, roughly ' + (V * 5 / 60).toFixed(1) + ' h at about 5 min per cm³ (a rough fit to a few slicer runs; your printer will differ). Glue the cap on before you twist.');
     $('geom-note').textContent = bits.join(' ');
   }
 
   function refresh() {
+    const q = B.clampParams(P);
     for (const k of Object.keys(FIELDS)) {
-      $('o-' + k).textContent = FIELDS[k][0](B.clampParams(P)[k]);
+      $('o-' + k).textContent = FIELDS[k][0](q[k]);
     }
+    $('g').value = q.g;
     geomNote(); drawBench(); drawTable(); drawChart();
   }
 
@@ -162,7 +171,9 @@
     for (const k of Object.keys(FIELDS)) {
       const inp = $(k);
       inp.value = P[k];
-      inp.addEventListener('input', () => { P[k] = parseFloat(inp.value); P.g = B.clampParams(P).g; if (k !== 'g') $('g').value = P.g; refresh(); $('audit-out').textContent = ''; });
+      // P keeps what the sliders ask for; the kit is built from the clamped values, and the g slider's
+      // thumb always shows the clamped slit, so raising the radius later gives back the slit asked for
+      inp.addEventListener('input', () => { P[k] = parseFloat(inp.value); refresh(); $('audit-out').textContent = ''; });
     }
     $('mag').addEventListener('change', (e) => { mag = parseInt(e.target.value, 10); drawBench(); });
     $('torque').addEventListener('input', (e) => { torque = parseFloat(e.target.value); drawBench(); drawTable(); });
@@ -170,7 +181,8 @@
     $('dl').addEventListener('click', () => {
       const bytes = B.toSTL(B.kit(P).mesh);
       const p = B.clampParams(P);
-      const name = `slit-boom-R${p.R}-t${p.t}-L${p.L}-g${p.g}.stl`;
+      const num = (x, d) => String(+x.toFixed(d));
+      const name = `slit-boom-R${num(p.R, 1)}-t${num(p.t, 2)}-L${num(p.L, 0)}-g${num(p.g, 1)}.stl`;
       const blob = new Blob([bytes], { type: 'model/stl' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;

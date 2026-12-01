@@ -21,6 +21,8 @@
     E: [1500, 4500],  // Young's modulus, MPa
   };
   const DEFAULTS = { R: 10, t: 1, L: 150, g: 2, E: 3000, nu: 0.36 };
+  // where the page warns that its beam-theory rows are upper estimates (see stiffness())
+  const SHORT = { LoverR: 12, LoverLam: 1 };
   const FIXED = { plate: 4, margin: 8, layer: 0.4, clearance: 0.2, capPlate: 3, capDepth: 6, capRim: 2, segDeg: 5, gap: 8 };
 
   function clampParams(p) {
@@ -64,8 +66,15 @@
     // (tip displacement prescribed, tip slope free): k = k_torsion + 3 E I e^2 / L^3, I = R^3 t (a - sin a cos a)
     const a = s.alpha / 2, Ix = s.R ** 3 * s.t * (a - Math.sin(a) * Math.cos(a));
     const axisRaw = cantRaw + (3 * s.E * Ix * s.e * s.e) / L ** 3;
+    // Vlasov theory keeps the section's shape. A shell finite-element check (shellcheck.json, shellcheck.py,
+    // 52 settings) put the shell's capped, bare-top and hand-grip stiffness below the beam value in 155 of
+    // 156 comparisons (the largest ratio found was 1.001) and as low as 0.13 of it; shortTube marks the
+    // region where it was lowest, a tube short for its radius with a narrow slit. The two thresholds are
+    // read off those 52 runs, not derived.
+    const shortTube = L / s.R < SHORT.LoverR && L / s.lam < SHORT.LoverLam;
     // a cut cannot add stiffness: beam theory that exceeds the closed tube is out of its range
     return {
+      shortTube, LoverR: L / s.R, LoverLam: L / s.lam,
       closed, free, axis: Math.min(axisRaw, closed), axisRaw, axisOver: axisRaw > closed,
       cant: Math.min(cantRaw, closed), cantRaw, cantOver: cantRaw > closed,
       capped: Math.min(cappedRaw, closed), cappedRaw, cappedOver: cappedRaw > closed,
@@ -437,7 +446,7 @@
   }
 
   const api = {
-    LIMITS, DEFAULTS, FIXED, clampParams, slitAngle, section, stiffness, twistAt, feTorsion, warpingNumeric, arcPolyline,
+    LIMITS, DEFAULTS, FIXED, SHORT, clampParams, slitAngle, section, stiffness, twistAt, feTorsion, warpingNumeric, arcPolyline,
     cylMesh, tubePart, capPart, kit, merge, translate, toSTL, fromSTL, volume, closedAndConsistent, bounds, overhangArea,
     sliceGrid, prandtlJ, audit,
   };

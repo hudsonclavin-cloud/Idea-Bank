@@ -12,13 +12,13 @@
 <header class="masthead">
   <p class="kicker">Idea Bank · 79 · printable structure</p>
   <h1>The Slit Boom</h1>
-  <p class="tagline">Some real deployable booms are slit tubes, because a slit lets them flatten and coil. In the textbook formula a slit leaves the default tube here 0.3% of its twist stiffness. It only approaches that when it is many times longer than a length λ, about 3.2 R²/t. At 150 mm this one is half a λ long and keeps 4%; glue a cap on its free end and it keeps 15%.</p>
+  <p class="tagline">Some real deployable booms are slit tubes, because a slit lets them flatten and coil. In the textbook formula a slit leaves the default tube here 0.3% of its twist stiffness. It only approaches that when it is many times longer than a length λ, about 3 R²/t. At 150 mm this one is half a λ long and keeps 4%; glue a cap on its free end and it keeps 15%. Those two are beam theory; a shell-element check of the same tube gives 3.8% and 12.7%.</p>
 </header>
 
 <main>
 <section class="bench" id="bench" aria-labelledby="h-bench">
   <h2 id="h-bench">Twist bench</h2>
-  <p class="lede">Four tubes of the same radius, wall and length, each twisted at the top by the same torque; three stand in a flange. The stripes show how the twist is spread along the length.</p>
+  <p class="lede">Four tubes of the same radius, wall and length, each twisted at the top by the same torque; three stand in a flange. The stripes show how the twist is spread along the length. The three slit rows with a flange are beam-theory values (Vlasov). A shell-element check of the default tube puts its capped row at 0.87 of the beam value, its bare top at 0.96 and its hand grip at 0.89, and puts shorter tubes with a narrow slit lower, down to 0.13 in the settings tried; the table marks those rows "at most".</p>
   <figure class="stage">
     <svg id="bench-svg" role="img" aria-labelledby="bench-title bench-desc" viewBox="0 0 840 410" preserveAspectRatio="xMidYMid meet">
       <title id="bench-title">Four tubes twisted by the same torque</title>
@@ -61,7 +61,7 @@
 
 <section class="chart" aria-labelledby="h-chart">
   <h2 id="h-chart">Why length decides</h2>
-  <p class="lede">Twist stiffness of the slit tube as a share of the closed tube's, against length, on log axes. The flat line is the textbook slit-tube answer. The tube only approaches it when it is several times longer than the length λ; the shaded band is the range of the length slider.</p>
+  <p class="lede">Twist stiffness of the slit tube as a share of the closed tube's, against length, on log axes. The flat line is the textbook slit-tube answer. The tube only approaches it when it is several times longer than the length λ; the shaded band is the range of the length slider. The curves are beam theory, which is too stiff for tubes that are short for their radius.</p>
   <figure class="stage"><svg id="chart-svg" role="img" aria-labelledby="chart-title" viewBox="0 0 840 340" preserveAspectRatio="xMidYMid meet"><title id="chart-title">Slit-tube twist stiffness as a share of the closed tube's, against length</title></svg></figure>
   <ul class="key" aria-label="Key">
     <li><span class="sw s-free"></span>both ends free to warp (textbook)</li>
