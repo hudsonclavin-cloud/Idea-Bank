@@ -73,6 +73,10 @@ test('a whole game on a phone, by touch, with reduced motion: finishes, no overf
     assert.equal(you, human);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(over <= 0, 'horizontal overflow ' + over);
+    // the review counts real choices only and says what picking a stone at random would have got
+    const review = await page.locator('#review').innerText();
+    assert.match(review, /best flick \(or one as good\) on \d+ of your \d+ real choices?/);
+    assert.match(review, /Picking a stone at random would have got about \d+\.\d of them/);
   });
 });
 
@@ -165,4 +169,135 @@ test('mashing New game cannot reset the board more than twice a second', { skip 
     await settle(page);
     assert.ok((await page.locator('.stone.mine').count()) > 0);
   });
+});
+
+// ---- the findings of the independent review, pinned ----------------------------------------------
+
+test('keyboard: ticking "show true odds" or arrowing through the menus keeps focus where it is; after a flick it still lands on a stone', { skip }, async () => {
+  await withPage({ viewport: { width: 1280, height: 800 }, reduced: true, query: '?seed=12&level=random' }, async (page) => {
+    await settle(page);
+    const active = () => page.evaluate(() => document.activeElement.id || document.activeElement.className);
+    await page.focus('#odds');
+    await page.keyboard.press('Space');
+    assert.equal(await page.isChecked('#odds'), true);
+    assert.equal(await active(), 'odds', 'focus must stay on the checkbox');
+    await page.keyboard.press('Space');
+    assert.equal(await active(), 'odds');
+    // two steps down the Computer menu (new games are coalesced, so wait between them)
+    await page.focus('#level');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(800);
+    assert.equal(await active(), 'level', 'focus must stay on the Computer menu');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(800);
+    assert.equal(await active(), 'level');
+    assert.equal(await page.inputValue('#level'), 'careful');
+    // the seat menu: the computer then moves first, and focus still stays on the menu
+    await page.focus('#seat');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(1800);
+    assert.equal(await page.inputValue('#seat'), '1');
+    assert.equal(await active(), 'seat');
+    await page.waitForSelector('.stone.mine');
+    // the keyboard flow that matters is unchanged: flick with Enter, and focus is on one of your stones for the next turn
+    await page.locator('.stone.mine').first().focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1500);
+    await page.waitForSelector('.stone.mine');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('stone') && !document.activeElement.disabled), true, 'focus should be on a stone of yours');
+  });
+});
+
+test('pointing at a stone says how many stones the flick hands on to, counted from the board, in the three cases the old hint got wrong', { skip }, async () => {
+  const seen = { nothing: 0, touching: 0, many: 0 };
+  const play = (seed) => withPage({ viewport: { width: 1280, height: 800 }, reduced: true, query: '?seed=' + seed + '&level=random' }, async (page) => {
+    for (let turn = 0; turn < 14; turn++) {
+      await settle(page);
+      if (!(await page.locator('#review').isHidden())) break;
+      // the board as the person sees it: cell of every stone, the die, and the text for each of your stones
+      const snap = await page.evaluate(() => {
+        const stones = [...document.querySelectorAll('.stone')].map((el) => ({
+          cell: Number(/cell (\d+)/.exec(el.getAttribute('aria-label'))[1]) - 1, mine: el.classList.contains('mine'), el,
+        }));
+        const out = { roll: Number(document.getElementById('dieVal').textContent), cells: stones.map((s) => s.cell), mine: [], hints: [] };
+        for (const s of stones) if (s.mine) { s.el.focus(); out.mine.push(s.cell); out.hints.push(document.getElementById('hint').textContent); }
+        return out;
+      });
+      const xs = snap.cells.slice().sort((a, b) => a - b);
+      snap.mine.forEach((cell, i) => {
+        const r = xs.indexOf(cell);
+        let hits = 0;
+        for (let j = r + 1; j < xs.length; j++) if (xs[j] - j < cell - r + snap.roll) hits++;   // ghost count, independent of the page's code
+        const hint = snap.hints[i];
+        const ctx = JSON.stringify({ xs, cell, roll: snap.roll, hint });
+        if (hits === 0) { assert.match(hint, /^It hands nothing on\./, ctx); seen.nothing++; }
+        else {
+          assert.ok(hint.includes('It hands on to ' + hits + ' stone' + (hits > 1 ? 's' : '') + '.'), ctx);
+          const touching = xs.includes(cell + 1);
+          assert.equal(/already touching the next stone/.test(hint), touching, ctx);
+          if (touching) seen.touching++;
+          if (hits > 1) seen.many++;
+        }
+        assert.doesNotMatch(hint, /touches nothing/, ctx);
+      });
+      await page.evaluate(() => document.querySelector('.stone.mine').click());
+      await page.waitForTimeout(60);
+    }
+  });
+  await Promise.all([8, 21, 3].map(play));       // three games at once, each in its own browser
+  assert.ok(seen.nothing >= 3 && seen.touching >= 3 && seen.many >= 3, 'cases exercised: ' + JSON.stringify(seen));
+});
+
+test('the log numbers are not clipped: room for two digits and the dot', { skip }, async () => {
+  for (const width of [1280, 390]) {
+    await withPage({ viewport: { width, height: 800 }, reduced: true }, async (page) => {
+      await page.evaluate(() => {
+        const ol = document.getElementById('log');
+        for (let i = 0; i < 12; i++) { const li = document.createElement('li'); li.textContent = 'a line'; ol.appendChild(li); }
+      });
+      const m = await page.evaluate(() => {
+        const ol = document.getElementById('log'), li = ol.querySelector('li');
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = getComputedStyle(li).font;
+        return { pad: parseFloat(getComputedStyle(ol).paddingLeft), marker: c.measureText('99. ').width };
+      });
+      assert.ok(m.pad >= m.marker + 2, 'padding ' + m.pad.toFixed(1) + 'px, marker "99. " needs ' + m.marker.toFixed(1) + 'px');
+    });
+  }
+});
+
+test('the dice depend only on the seed, not on the computer you play or your seat', { skip }, async () => {
+  const rollsOf = async (query) => {
+    let rolls = [];
+    await withPage({ viewport: { width: 1280, height: 800 }, reduced: true, query }, async (page) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 15000) {
+        if ((await page.locator('#log li').count()) >= 4) break;
+        await page.evaluate(() => { const s = document.querySelector('.stone.mine'); if (s) s.click(); });
+        await page.waitForTimeout(80);
+      }
+      const lines = await page.locator('#log li').allInnerTexts();
+      rolls = lines.slice(0, 4).map((l) => Number(/rolled (\d)/.exec(l)[1]));
+    });
+    return rolls;
+  };
+  const [a, b, c] = await Promise.all([rollsOf('?seed=5&level=random'), rollsOf('?seed=5&level=careful'), rollsOf('?seed=5&level=greedy&seat=1')]);
+  assert.equal(a.length, 4);
+  assert.ok(new Set(a).size > 1, 'the rolls are not all the same: ' + a);
+  assert.deepEqual(b, a);
+  assert.deepEqual(c, a);
+});
+
+test('narrow phones: a stone is at least 24 px wide (WCAG 2.2 target size) down to 320 px, odds labels are at least 11 px, nothing overflows sideways', { skip }, async () => {
+  await Promise.all([320, 360, 390].map((width) => withPage({ viewport: { width, height: 800 }, touch: true, reduced: true, query: '?seed=8&level=random&odds=1' }, async (page) => {
+    await page.waitForSelector('.stone.mine .odds');
+    const m = await page.evaluate(() => ({
+      btn: document.querySelector('.stone.mine').getBoundingClientRect().width,
+      odds: parseFloat(getComputedStyle(document.querySelector('.stone.mine .odds')).fontSize),
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    assert.ok(m.btn >= 24, width + ' px wide: stone button ' + m.btn.toFixed(1) + ' px');
+    assert.ok(m.odds >= 11, width + ' px wide: odds label ' + m.odds + ' px');
+    assert.ok(m.over <= 0, width + ' px wide: overflow ' + m.over);
+  })));
 });

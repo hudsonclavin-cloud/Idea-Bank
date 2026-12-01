@@ -38,12 +38,15 @@
   /**
    * Resolve one flick by walking the chain step by step. Returns the new cells, the legs of the
    * chain (for animation: each stone that moved, from where to where; to === L means it left the
-   * row) and the owner of the stone that left, or -1.
+   * row), the owner of the stone that left, or -1, and the hits: every stone that was handed
+   * leftover steps (cell it stood on, owner), whether it then moved or was itself blocked. A stone
+   * that already touches the one ahead has no leg of its own, but the stone ahead is still a hit.
    */
   function chain(cells, idx, p) {
     const L = cells.length;
     const c = cells.slice();
     const legs = [];
+    const hits = [];
     let carry = c[idx];
     if (carry < 0) throw new Error('no stone at ' + idx);
     let cur = idx;
@@ -62,11 +65,47 @@
       if (x !== cur) legs.push({ from: cur, to: x, owner: carry, steps: x - cur });
       if (rem === 0) break;
       const hit = x + 1;                      // blocked by a stone, which takes over with what is left
+      hits.push({ at: hit, owner: c[hit] });
       carry = c[hit];
       c[hit] = -1;
       cur = hit;
     }
-    return { cells: c, legs, left };
+    return { cells: c, legs, hits, left };
+  }
+
+  /**
+   * What the page says when you point at one of your stones: how many stones the flick hands steps
+   * on to. r is a chain() or flick() result, idx the flicked cell. Counts the stones that were hit
+   * (r.hits), not the stones that moved: a stone that already touches the one ahead does not move
+   * at all, and a blocked stone in the middle of a chain moves nothing either.
+   */
+  function handOnText(r, idx) {
+    const n = r.hits.length;
+    if (n === 0) return 'It hands nothing on.';
+    const own = r.legs.length > 0 && r.legs[0].from === idx;
+    return (own ? '' : 'It is already touching the next stone, so it does not move itself. ') +
+      'It hands on to ' + n + ' stone' + (n > 1 ? 's' : '') + '.';
+  }
+
+  /**
+   * The end-of-game review of your flicks. Each flick is { n, roll, best, chosen, nOpts, nBest }:
+   * the exact value of the best option, of the one chosen, how many stones you could have flicked,
+   * and how many of those were as good as the best. A turn with one stone to flick is forced and is
+   * not counted. randomExpect is how many of the real choices a player who picked a stone at
+   * random would get right on average (the sum of nBest / nOpts), so that "best or as good" has a
+   * baseline beside it. worst is the costliest slip, or null if there was none.
+   */
+  function review(flicks, tol) {
+    tol = tol === undefined ? 1e-9 : tol;
+    const real = flicks.filter((f) => f.nOpts > 1);
+    let bestCount = 0, randomExpect = 0, worst = null;
+    for (const f of real) {
+      const cost = f.best - f.chosen;
+      if (cost < tol) bestCount++;
+      randomExpect += f.nBest / f.nOpts;
+      if (cost >= tol && (!worst || cost > worst.cost)) worst = { cost, flick: f };
+    }
+    return { turns: flicks.length, choices: real.length, bestCount, randomExpect, worst };
   }
 
   /** Apply a flick to a position. Pure: returns a new position and a record of what happened. */
@@ -79,6 +118,7 @@
     return {
       state: { cells: r.cells, score, mover: 1 - st.mover },
       legs: r.legs,
+      hits: r.hits,
       left: r.left,
       scored: r.left >= 0 ? 1 : 0,
       by: st.mover,
@@ -300,7 +340,7 @@
   }
 
   return {
-    DEFAULT, cfgOf, start, chain, flick, ownStones, outcome, key, solver, exactSolver,
+    DEFAULT, cfgOf, start, chain, flick, handOnText, review, ownStones, outcome, key, solver, exactSolver,
     fracToString, fracToNumber, policy, canScore, matchExact, rng, play, wilson,
   };
 });

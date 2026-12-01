@@ -45,7 +45,7 @@
     if (!Number.isFinite(seed)) seed = Math.floor(Math.random() * 1e9);
     const seat = Number(els.seat.value);
     G = {
-      seed, rand: C.rng(seed), st: C.start(cfg), seat, level: els.level.value,
+      seed, dice: C.rng(seed), rand: C.rng((seed ^ 0xa5a5a5a5) >>> 0), st: C.start(cfg), seat, level: els.level.value,
       roll: null, busy: false, over: false, picked: -1, stones: [], flicks: [], trace: [], logLines: [],
     };
     els.track.textContent = '';
@@ -53,7 +53,7 @@
     G.st.cells.forEach((o, x) => { if (o >= 0) addStone(id++, o, x); });
     els.log.textContent = '';
     els.review.hidden = true;
-    els.seedNote.textContent = 'this game’s seed is ' + seed + '; open the page with ?seed=' + seed + ' and make the same flicks to replay the dice.';
+    els.seedNote.textContent = 'this game’s seed is ' + seed + '; open the page with ?seed=' + seed + ' and the dice come out in the same order whatever you or the computer do (to replay the whole game, also keep the same seat and the same computer, and make the same flicks).';
     G.trace.push(chance(G.st));
     renderScore();
     renderGhost();
@@ -140,8 +140,7 @@
       els.track.appendChild(m);
     }
     renderGhost(s.x);
-    const hits = r.legs.length - 1;
-    els.hint.textContent = (hits > 0 ? 'It hands on to ' + hits + ' more stone' + (hits > 1 ? 's' : '') + '. ' : 'It touches nothing. ') +
+    els.hint.textContent = C.handOnText(r, s.x) + ' ' +
       (r.left >= 0 ? 'A stone leaves the row, and you score it. ' : '') +
       (G.picked === s.x ? 'Tap it again to flick.' : '');
   }
@@ -181,7 +180,14 @@
     }
   }
 
-  function announce() {
+  // Keyboard focus moves to a stone only if it is not already on one of the page's controls, so that
+  // arrowing through the Computer or seat menu, or ticking "show true odds", keeps the focus where it is.
+  function focusIsFree() {
+    const a = document.activeElement;
+    return !a || a === document.body || a === document.documentElement || els.track.contains(a);
+  }
+
+  function announce(refocus) {
     let msg = 'Your roll is ' + G.roll + '. Tap one of your stones to flick it ' + G.roll + ' step' + (G.roll > 1 ? 's' : '') + '.';
     if (els.odds.checked) {
       const opts = table.options(G.st, G.roll);
@@ -191,7 +197,7 @@
     els.status.textContent = msg;
     els.hint.textContent = 'Tap a stone to preview where everything lands; tap it again to flick (a mouse click or Enter flicks at once).';
     setMine();
-    if (lastPointer === 'key') { const first = G.stones.find((q) => !q.el.disabled); if (first) first.el.focus(); }
+    if (refocus !== false && lastPointer === 'key' && focusIsFree()) { const first = G.stones.find((q) => !q.el.disabled); if (first) first.el.focus(); }
   }
 
   // ---- turns -----------------------------------------------------------------------------------
@@ -199,7 +205,7 @@
     if (tok !== token) return;
     const o = C.outcome(cfg, G.st);
     if (o) { finish(o); return; }
-    G.roll = 1 + Math.floor(G.rand() * cfg.D);
+    G.roll = 1 + Math.floor(G.dice() * cfg.D);
     G.picked = -1;
     renderScore();
     if (G.st.mover === G.seat) {
@@ -239,7 +245,8 @@
       const opts = table.options(G.st, roll);
       const best = Math.max(...opts.map((o) => o.value));
       const chosen = opts.find((o) => o.idx === idx).value;
-      G.flicks.push({ n: G.flicks.length + 1, roll, best, chosen, cell: idx, turn: G.trace.length });
+      const nBest = opts.filter((o) => o.value >= best - 1e-9).length;
+      G.flicks.push({ n: G.flicks.length + 1, roll, best, chosen, nOpts: opts.length, nBest, cell: idx, turn: G.trace.length });
     }
     // The chain animation is the legs in order: each stone runs until it stops, then the next one goes.
     const r = C.flick(cfg, G.st, idx, roll);
@@ -306,18 +313,17 @@
   }
 
   function showReview() {
-    const f = G.flicks;
+    const rv = C.review(G.flicks);
     let html = '';
-    if (f.length) {
-      let bestCount = 0, worst = null;
-      for (const x of f) {
-        const cost = x.best - x.chosen;
-        if (cost < 1e-9) bestCount++;
-        if (!worst || cost > worst.cost) worst = { cost, x };
-      }
-      html += '<p><b>Review.</b> You made the best flick (or one as good) on ' + bestCount + ' of your ' + f.length + ' turns, judged by exact odds with both sides playing perfectly from there.';
-      if (worst.cost > 1e-9) html += ' The costliest slip was flick ' + worst.x.n + ' (roll ' + worst.x.roll + '): it left you ' + pct(worst.x.chosen) + ' where the best flick gave ' + pct(worst.x.best) + '.';
+    if (rv.choices) {
+      const rnd = rv.randomExpect.toFixed(1);
+      html += '<p><b>Review.</b> You made the best flick (or one as good) on ' + rv.bestCount + ' of your ' + rv.choices + ' real choice' + (rv.choices > 1 ? 's' : '') +
+        (rv.turns > rv.choices ? ' (' + (rv.turns - rv.choices) + ' turn' + (rv.turns - rv.choices > 1 ? 's' : '') + ' with one stone left to flick not counted)' : '') +
+        ', judged by exact odds with both sides playing perfectly from there. Picking a stone at random would have got about ' + rnd + ' of them.';
+      if (rv.worst) html += ' The costliest slip was flick ' + rv.worst.flick.n + ' (roll ' + rv.worst.flick.roll + '): it left you ' + pct(rv.worst.flick.chosen) + ' where the best flick gave ' + pct(rv.worst.flick.best) + '.';
       html += '</p>';
+    } else if (rv.turns) {
+      html += '<p><b>Review.</b> Every one of your ' + rv.turns + ' turns had only one stone to flick, so there was nothing to choose.</p>';
     }
     const T = G.trace, w = 300, h = 70;
     const pts = T.map((p, i) => (i / Math.max(1, T.length - 1) * w).toFixed(1) + ',' + ((1 - p) * (h - 8) + 4).toFixed(1)).join(' ');
@@ -333,7 +339,7 @@
   els.newGame.addEventListener('click', requestNewGame);
   els.seat.addEventListener('change', requestNewGame);
   els.level.addEventListener('change', requestNewGame);
-  els.odds.addEventListener('change', () => { if (G && !G.over && !G.busy && G.roll !== null && G.st.mover === G.seat) announce(); });
+  els.odds.addEventListener('change', () => { if (G && !G.over && !G.busy && G.roll !== null && G.st.mover === G.seat) announce(false); });
   els.ghostToggle.addEventListener('change', () => { els.ghostwrap.hidden = !els.ghostToggle.checked; });
 
   const qLevel = param('level'), qSeat = param('seat');

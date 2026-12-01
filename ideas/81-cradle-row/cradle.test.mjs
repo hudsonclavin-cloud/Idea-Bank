@@ -143,6 +143,78 @@ test('a stone touching the stone ahead has no move of its own: it is that stone\
   assert.ok(n > 1e5);
 });
 
+// The stones a flick hands steps on to. Counted independently of the chain walk: in ghost coordinates (cell minus
+// the number of stones behind it) the flicked stone's ghost hops from y0 to y0+p, and a stone ahead of it is hit
+// exactly when its own ghost lies strictly inside that hop (a ghost landed on exactly y0+p is a stone it ends up
+// touching, which gets nothing handed on).
+function ghostHits(cells, idx, p) {
+  const xs = [];
+  cells.forEach((o, x) => { if (o >= 0) xs.push(x); });
+  const r = xs.indexOf(idx), y0 = idx - r;
+  const out = [];
+  for (let j = r + 1; j < xs.length; j++) if (xs[j] - j < y0 + p) out.push(xs[j]);
+  return out;
+}
+
+test('hits: the stones a flick hands steps on to, from the chain walk and from the ghosts, on every position of 3 to 9 cells', () => {
+  let n = 0, hit = 0;
+  for (const dom of SMALL) {
+    for (const { cells, idx, p } of flicksOf(dom)) {
+      const r = C.chain(cells, idx, p);
+      const g = ghostHits(cells, idx, p);
+      if (r.hits.length !== g.length) assert.equal(r.hits.length, g.length, JSON.stringify({ cells, idx, p }));
+      for (let i = 0; i < g.length; i++) {
+        if (r.hits[i].owner !== cells[g[i]]) assert.equal(r.hits[i].owner, cells[g[i]], JSON.stringify({ cells, idx, p }));
+      }
+      if (g.length) hit++;
+      n++;
+    }
+  }
+  assert.ok(n > 1e6 && hit > 1e5);
+});
+
+test('hand-on sentence: counts the stones hit, not the stones that moved (the page used to say "It touches nothing." here)', () => {
+  const _ = -1;
+  const say = (cells, idx, p) => C.handOnText(C.chain(cells, idx, p), idx);
+  // runs clear, nothing in the way (also when it stops next to a stone with no steps left)
+  assert.equal(say([0, _, _, _, 1, _], 0, 2), 'It hands nothing on.');
+  assert.equal(say([0, _, _, 1, _, _], 0, 2), 'It hands nothing on.');
+  // runs one step, bumps one stone
+  assert.equal(say([0, _, 1, _, _, _], 0, 3), 'It hands on to 1 stone.');
+  // already touching the stone ahead: it has no leg of its own, but it still hands on
+  assert.equal(say([0, 1, _, _, _, _], 0, 3), 'It is already touching the next stone, so it does not move itself. It hands on to 1 stone.');
+  // the reviewer's cases (cells 5,8,10,11,12 on the page, i.e. 4,7,9,10,11; flick the stone on cell 10, roll 4: the stone ahead is blocked by the front stone, which leaves)
+  assert.equal(say([_, _, _, _, 0, _, _, 1, _, 0, 1, 0], 9, 4), 'It is already touching the next stone, so it does not move itself. It hands on to 2 stones.');
+  // 7 touches 8, which runs one step and hits the stone on 10, which leaves: two stones hit, two legs, the page's old count was 1
+  assert.equal(say([_, _, _, 0, _, 1, _, 0, 1, _, 0, _], 7, 4), 'It is already touching the next stone, so it does not move itself. It hands on to 2 stones.');
+  // 5 touches 6 touches 7, a gap, then 11: three steps leave 7 running to 10 beside the stone on 11 (two stones hit); a fourth step hits 11 as well
+  assert.equal(say([_, _, _, _, _, 0, 1, 0, _, _, _, 1], 5, 3), 'It is already touching the next stone, so it does not move itself. It hands on to 2 stones.');
+  assert.equal(say([_, _, _, _, _, 0, 1, 0, _, _, _, 1], 5, 4), 'It is already touching the next stone, so it does not move itself. It hands on to 3 stones.');
+  // the number matches the ghost count, and the sentence agrees with it, on every position the game can reach
+  let said = { nothing: 0, touching: 0, many: 0 };
+  // what the page used to count: moving stones after the first (legs - 1), which is not the number of stones hit
+  let options = 0, bumping = 0, oldSaidNothing = 0, oldWrongCount = 0;
+  for (const [k] of table.memo) {
+    const [cs, sc, m] = k.split('|');
+    const st = { cells: cs.split(',').map(Number), score: sc.split(',').map(Number), mover: Number(m) };
+    for (let d = 1; d <= cfg.D; d++) for (const i of C.ownStones(st)) {
+      const r = C.chain(st.cells, i, d);
+      const g = ghostHits(st.cells, i, d).length;
+      const t = C.handOnText(r, i);
+      assert.equal(/nothing/.test(t), g === 0, t);
+      assert.equal(/already touching/.test(t), st.cells[i + 1] >= 0 && i + 1 < st.cells.length, t);
+      if (g > 0) assert.ok(t.endsWith('hands on to ' + g + ' stone' + (g > 1 ? 's' : '') + '.'), t + ' but ' + g);
+      if (g === 0) said.nothing++; else if (st.cells[i + 1] >= 0) said.touching++; else said.many++;
+      options++;
+      if (g > 0) { bumping++; const old = r.legs.length - 1; if (old <= 0) oldSaidNothing++; else if (old !== g) oldWrongCount++; }
+    }
+  }
+  // over all 54,916 (position, roll, own stone) options, 28,286 hand steps on; the old hint said "touches nothing" for 10,661 of those
+  // and showed the wrong count for another 8,359: only a third were right
+  assert.deepEqual({ options, bumping, oldSaidNothing, oldWrongCount }, { options: 54916, bumping: 28286, oldSaidNothing: 10661, oldWrongCount: 8359 });
+  assert.ok(said.nothing > 1000 && said.touching > 1000 && said.many > 1000, JSON.stringify(said));
+});
+
 // ---- 3. the exact solution --------------------------------------------------------------------
 const table = C.solver();
 const start = C.start();
@@ -321,29 +393,68 @@ test('wilson interval: known values', () => {
 });
 
 // ---- 7. no simple rule of thumb is safe -------------------------------------------------------
-test('every kind of flick is the only best flick somewhere: none is dominated', () => {
-  const classes = { scores: 0, free: 0, 'hands on to a rival': 0, 'hands on to own only': 0 };
-  const strictlyWorseSomewhere = { scores: 0 };
-  let scoringCases = 0;
+// Only (position, roll) cases where the mover has at least two stones to choose between count: with one stone
+// "the unique best flick" is the only flick and says nothing. The classes are by the stones actually hit.
+test('every kind of flick is the only best flick somewhere: none is dominated (real choices only)', () => {
+  const classes = { scores: 0, 'hands nothing on': 0, 'hands on to a rival only': 0, 'hands on to a rival and then to one of your own': 0 };
+  let scoringCases = 0, scoringWorse = 0, withChoice = 0, forced = 0, firstHitRival = 0, firstHits = 0;
   for (const [k] of table.memo) {
     const [cs, sc, m] = k.split('|');
     const st = { cells: cs.split(',').map(Number), score: sc.split(',').map(Number), mover: Number(m) };
     for (let d = 1; d <= cfg.D; d++) {
       const opts = table.options(st, d);
+      if (opts.length < 2) { forced++; continue; }
+      withChoice++;
       const best = Math.max(...opts.map((o) => o.value));
       const top = opts.filter((o) => o.value >= best - 1e-12);
       for (const o of opts) {
         const r = C.flick(cfg, st, o.idx, d);
-        const cls = r.scored ? 'scores' : r.legs.length === 1 ? 'free' : r.legs.slice(1).some((l) => l.owner !== st.mover) ? 'hands on to a rival' : 'hands on to own only';
-        if (r.scored) { scoringCases++; if (o.value < best - 1e-12) strictlyWorseSomewhere.scores++; }
+        if (r.hits.length) { firstHits++; if (r.hits[0].owner !== st.mover) firstHitRival++; }
+        const cls = r.scored ? 'scores' : r.hits.length === 0 ? 'hands nothing on'
+          : r.hits.some((h) => h.owner === st.mover) ? 'hands on to a rival and then to one of your own' : 'hands on to a rival only';
+        if (r.scored) { scoringCases++; if (o.value < best - 1e-12) scoringWorse++; }
         if (top.length === 1 && top[0] === o) classes[cls]++;
       }
     }
   }
-  assert.deepEqual(classes, { scores: 12332, free: 7307, 'hands on to a rival': 1351, 'hands on to own only': 508 });
-  assert.equal(strictlyWorseSomewhere.scores, 3905);
-  assert.equal(scoringCases, 20366);
-  console.log('unique-best counts: ' + JSON.stringify(classes) + '; scoring flicks that are strictly worse than another: ' + strictlyWorseSomewhere.scores + ' of ' + scoringCases);
+  assert.equal(withChoice, 22788);
+  assert.equal(forced, 2112);
+  assert.deepEqual(classes, { scores: 11888, 'hands nothing on': 5367, 'hands on to a rival only': 1354, 'hands on to a rival and then to one of your own': 777 });
+  assert.equal(scoringWorse, 3905);
+  assert.equal(scoringCases, 19922);
+  // owners alternate along the row in every reachable position, so the first stone a flick hits is always a rival's:
+  // a class "hands on to your own only" would be empty by construction, which is why it is not a class here
+  assert.equal(firstHitRival, firstHits);
+  console.log('unique-best counts among real choices: ' + JSON.stringify(classes) + '; scoring flicks that are strictly worse than another: ' + scoringWorse + ' of ' + scoringCases);
+});
+
+test('review: forced turns are not counted, and a random picker\'s expected count is the baseline', () => {
+  const f = (roll, best, chosen, nOpts, nBest) => ({ n: 0, roll, best, chosen, nOpts, nBest });
+  const flicks = [
+    f(1, 0.6, 0.6, 3, 1),     // the best of three: a random picker gets this one 1 time in 3
+    f(2, 0.5, 0.5, 1, 1),     // forced: left out
+    f(3, 0.7, 0.4, 2, 1),     // the slip: costs 0.3
+    f(4, 0.5, 0.5, 2, 2),     // a tie: either stone is best, a random picker is always right
+  ];
+  const r = C.review(flicks);
+  assert.equal(r.turns, 4);
+  assert.equal(r.choices, 3);
+  assert.equal(r.bestCount, 2);
+  assert.ok(Math.abs(r.randomExpect - (1 / 3 + 1 / 2 + 1)) < 1e-12);
+  assert.equal(r.worst.flick.roll, 3);
+  assert.ok(Math.abs(r.worst.cost - 0.3) < 1e-12);
+  // float noise is not a slip: a difference under 1e-9 counts as "as good" (the odds labels use the same tolerance), 2e-9 does not
+  const tie = C.review([f(1, 0.5 + 5e-10, 0.5, 2, 2), f(2, 0.5 + 2e-9, 0.5, 2, 1)]);
+  assert.equal(tie.bestCount, 1);
+  assert.equal(tie.worst.flick.roll, 2);
+  assert.equal(C.review([f(1, 0.5 + 5e-10, 0.5, 2, 2)]).worst, null);
+  // nothing to choose: no choices, no slip
+  const only = C.review([f(1, 0.5, 0.5, 1, 1), f(2, 0.5, 0.5, 1, 1)]);
+  assert.equal(only.choices, 0);
+  assert.equal(only.bestCount, 0);
+  assert.equal(only.worst, null);
+  // a perfect game has no slip
+  assert.equal(C.review([f(1, 0.6, 0.6, 3, 1)]).worst, null);
 });
 
 // ---- 8. the opening --------------------------------------------------------------------------
@@ -384,4 +495,63 @@ test('the choice matters: how far apart the best and worst flick are, over every
   assert.equal(forced, 2112);
   assert.equal((spreadSum / withChoice).toFixed(3), '0.179');
   assert.equal((wide / withChoice).toFixed(3), '0.313');
+});
+
+// ---- 9. how much the decisions matter, weighted by how often positions come up --------------------
+// Forward from the start, each (position, roll) weighted by the chance it occurs when both sides play the given strategies.
+function playWeighted(a, b) {
+  let layer = new Map([[C.key(start), { st: start, p: 1 }]]);
+  let flicks = 0, forced = 0, gt5 = 0, gt20 = 0, choice = 0, choiceGt20 = 0;
+  const names = [a, b];
+  while (layer.size) {
+    const next = new Map();
+    for (const { st, p } of layer.values()) {
+      if (C.outcome(cfg, st)) continue;
+      for (let d = 1; d <= cfg.D; d++) {
+        const w = p / cfg.D;
+        const v = table.options(st, d).map((o) => o.value);
+        flicks += w;
+        if (v.length < 2) forced += w;
+        else {
+          const spread = Math.max(...v) - Math.min(...v);
+          choice += w;
+          if (spread > 0.05) gt5 += w;
+          if (spread > 0.2) { gt20 += w; choiceGt20 += w; }
+        }
+        for (const { idx, prob } of C.policy(names[st.mover], cfg, st, d, table)) {
+          const r = C.flick(cfg, st, idx, d), k = C.key(r.state), e = next.get(k);
+          if (e) e.p += w * prob; else next.set(k, { st: r.state, p: w * prob });
+        }
+      }
+    }
+    layer = next;
+  }
+  return { flicks, forced: forced / flicks, gt5: gt5 / flicks, gt20: gt20 / flicks, gt20OfChoices: choiceGt20 / choice };
+}
+
+test('weighted by play, under perfect play: 22% of flicks are forced, 38% have more than 5 points between best and worst, 19% more than 20', () => {
+  const w = playWeighted('perfect', 'perfect');
+  assert.equal(w.flicks.toFixed(2), '13.18');            // mean game length in flicks, both sides perfect
+  assert.equal(w.forced.toFixed(3), '0.219');
+  assert.equal(w.gt5.toFixed(3), '0.384');
+  assert.equal(w.gt20.toFixed(3), '0.195');
+  assert.equal(w.gt20OfChoices.toFixed(3), '0.249');
+  console.log('perfect play, weighted: ' + JSON.stringify(w));
+});
+
+test('the first die decides more than skill: 37% of the first seat\'s outcome variance, about 60 points of swing against about 9 points of skill', () => {
+  const open = [1, 2, 3, 4].map((d) => Math.max(...table.options(start, d).map((o) => o.value)));
+  const varOpen = open.reduce((s, x) => s + (x - v0) ** 2, 0) / 4;
+  assert.equal((varOpen / (v0 * (1 - v0))).toFixed(3), '0.366');
+  // P(first seat wins | first roll), the first seat playing strategy a at that roll and from then on, the second seat strategy b
+  const byRoll = (a, b) => [1, 2, 3, 4].map((d) => {
+    let t = 0;
+    for (const { idx, prob } of C.policy(a, cfg, start, d, table)) t += prob * C.matchExact(cfg, a, b, C.flick(cfg, start, idx, d).state, table);
+    return t;
+  });
+  const pg = byRoll('perfect', 'greedy'), gg = byRoll('greedy', 'greedy');
+  assert.deepEqual(pg.map((x) => x.toFixed(3)), ['0.298', '0.267', '0.884', '0.884']);
+  assert.equal((pg.reduce((s, x) => s + x) / 4).toFixed(3), '0.583');      // perfect first seat against a grab-the-points second seat
+  assert.equal((gg.reduce((s, x) => s + x) / 4).toFixed(3), '0.494');      // grab-the-points against itself
+  assert.equal(((Math.max(...pg) - Math.min(...pg)) * 100).toFixed(0), '62');
 });
