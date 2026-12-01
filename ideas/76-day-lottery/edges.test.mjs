@@ -99,12 +99,20 @@ test('every control at its extremes: no NaN, no blow-up, every run ends in a nam
   }
   log(`README: ${corners} corners × 2 runs: ${finished} finished within 1.5 million steps (${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')}); the rest were still finite and in range`);
   assert.equal(corners, 32);
-  // the strongest tide at every other extreme always finishes, and quickly
+  // the strongest tide at every other extreme always finishes, quickly, and in a named state:
+  // locked or at rest. (Before the review 16 of these 128 runs were called undecided while
+  // sitting on the balance point; the settled test had not been given time to finish.)
+  let worstSteps = 0;
+  const strongKinds = {};
   for (const e of L.e) for (const alpha of L.alpha) for (const law of [0, 1]) for (const x0 of L.x0) {
     const ens = M.runEnsemble({ e, alpha, kappa: L.kappa[1], law, x0 }, 8, 3);
     assert.equal(ens.finished, 8);
-    assert.ok(ens.steps / 8 < 2e6);
+    worstSteps = Math.max(worstSteps, ens.steps / 8);
+    for (const o of ens.outcomes) strongKinds[o.kind] = (strongKinds[o.kind] || 0) + 1;
+    assert.equal(ens.tally.undecided || 0, 0, `undecided at the strongest tide: ${JSON.stringify({ e, alpha, law, x0 })}`);
   }
+  log(`README: strongest tide at the 16 other extremes, 8 runs each: ${Object.entries(strongKinds).map(([k, v]) => k + ' ' + v).join(', ')}; at most ${(worstSteps / 1e6).toFixed(2)} million steps per run`);
+  assert.ok(worstSteps < 3e6);
   // the slowest setting declares "undecided" at a known, finite time
   const slow = M.createRun({ e: 0, alpha: L.alpha[0], kappa: L.kappa[0], law: 0, x0: 3.25 }, 1);
   log(`slowest corner: a run is cut off after at most ${slow.maxOrbits.toLocaleString('en')} orbits (${(slow.maxOrbits * slow.tab.N / 1e6).toFixed(0)} million steps)`);

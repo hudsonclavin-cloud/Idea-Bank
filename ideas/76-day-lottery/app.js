@@ -39,6 +39,7 @@
     runs: 400,
     seed: 0,
     prediction: null,
+    sameSpin: false, // the next run of many gives every planet exactly the same starting spin
     ens: null, ensRunning: false, ensT0: 0, ensDrawn: 0, ensTallyAt: 0, ensOrder: null, stale: false,
     spag: null, // geometry of the run-of-many chart
     watch: null,
@@ -83,7 +84,7 @@
     if (key === 'p2') return 'two turns per orbit';
     if (key === 'p0.5') return 'one turn per two orbits';
     if (key === 'free') return 'coasting to a spin that is no tidy ratio';
-    if (key === 'undecided') return 'still wandering when the clock ran out';
+    if (key === 'undecided') return 'the run\'s tests could not tell before it gave up';
     return Math.round(Number(key.slice(1)) * 2) + ' turns per two orbits';
   }
   function pct(v, d) {
@@ -232,10 +233,11 @@
     const P = S.params;
     const q = $('predictQ');
     const n = group(S.runs);
+    const spread = S.sameSpin ? 'each with its long axis pointing a different way and its spin exactly the same' : 'each with its long axis pointing a different way and its spin a shade different (within ' + (M.DEFAULTS.jitter / 2).toFixed(2) + ' turns per orbit)';
     if (S.preset === 'mercury') {
-      q.innerHTML = n + ' Mercurys start out turning 1¾ times per orbit, each with its long axis pointing a different way. The tide brakes every one of them for as long as it takes. <strong>Where do most of them end up?</strong>';
+      q.innerHTML = n + ' Mercurys start out turning 1¾ times per orbit, ' + spread + '. The tide brakes every one of them for as long as it takes. <strong>Where do most of them end up?</strong>';
     } else {
-      q.innerHTML = n + ' planets with the settings in step 4 start out turning ' + P.x0.toFixed(2) + ' times per orbit, each with its long axis pointing a different way. The tide works on every one of them for as long as it takes. <strong>Where do most of them end up?</strong>';
+      q.innerHTML = n + ' planets with the settings in step 4 start out turning ' + P.x0.toFixed(2) + ' times per orbit, ' + spread + '. The tide works on every one of them for as long as it takes. <strong>Where do most of them end up?</strong>';
     }
   }
 
@@ -275,7 +277,7 @@
     noteClear('ens');
     S.seed++;
     $('seedOut').textContent = String(S.seed);
-    const P = S.params;
+    const P = M.sanitize(Object.assign({}, S.params, { jitter: S.sameSpin ? 0 : M.DEFAULTS.jitter }));
     S.ens = M.createEnsemble(P, S.runs, S.seed);
     S.ensRunning = true;
     S.ensT0 = now();
@@ -303,6 +305,8 @@
     $('spagLabels').textContent = '';
     $('tally').textContent = '';
     $('verdict').textContent = '';
+    $('caveat').textContent = '';
+    $('barNote').textContent = '';
     $('runBtn').disabled = true;
     $('stopBtn').disabled = false;
     $('ensStatus').classList.remove('warn');
@@ -326,6 +330,7 @@
     $('progFill').style.width = (100 * ens.finished / ens.runs).toFixed(1) + '%';
     $('ensStatus').textContent = (stopped ? 'Stopped after ' + group(ens.finished) + ' of ' + group(ens.runs) + ' planets' : group(ens.finished) + ' planets followed to their endings') +
       ' in ' + secs + ' s (' + group(ens.steps / 1e6) + ' million steps). Seed ' + S.seed + ': the same seed and settings give exactly these planets again.';
+    renderBarNote();
     renderVerdict();
   }
   function ensembleFrame(budget) {
@@ -619,7 +624,7 @@
         sub = r.count ? freeSummary(ens, pr.xeq) + ' ' : '';
         sub += 'Tide balance by formula: ' + pr.xeq.toFixed(3) + (theory.free !== undefined ? '; expected share ' + pct(theory.free) + '.' : '.');
       } else {
-        sub = 'These planets were neither held nor steady after 16 braking times. With a very egg-shaped planet on a stretched orbit the spin wanders chaotically between resonances for a long time.';
+        sub = undecidedSummary(ens);
       }
       if (final && r.count) sub += ' Tap to replay one.';
       el.querySelector('.tally-sub').textContent = sub;
@@ -630,6 +635,30 @@
     }
   }
 
+  /**
+   * The undecided row. It says which tests these planets did not pass and what their spins were
+   * over the last orbit, and nothing about what they were doing: "undecided" is a limit of the
+   * run's tests, not a finding that a spin was still changing.
+   */
+  function undecidedSummary(ens) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    let olo = Infinity;
+    let ohi = -Infinity;
+    for (let k = 0; k < ens.runs; k++) {
+      const o = ens.outcomes[k];
+      if (!o || o.kind !== 'undecided') continue;
+      if (o.x < lo) lo = o.x;
+      if (o.x > hi) hi = o.x;
+      if (o.orbits < olo) olo = o.orbits;
+      if (o.orbits > ohi) ohi = o.orbits;
+    }
+    if (!(hi >= lo)) return '';
+    return 'The run\'s tests could not tell how these planets ended before it stopped following them, after ' +
+      (ohi > olo ? group(olo) + ' to ' + group(ohi) : group(olo)) + ' orbits (16 braking times and more): none passed the test for being locked, the test for a spin at rest, or the last-resort test for a steady average spin. ' +
+      'Over their last orbit they turned between ' + lo.toFixed(3) + ' and ' + hi.toFixed(3) + ' times. That is a limit of these tests and says nothing more about what the planets were doing.';
+  }
+
   /** A weaker resonance's name if x sits on a quarter- or sixth-integer spin (5:4, 7:6 …), else null. */
   function weakName(x) {
     for (const d of [4, 6]) {
@@ -638,24 +667,37 @@
     }
     return null;
   }
+  /**
+   * Did a planet that is not locked end at the tide's balance point, or within 0.005 of it? One
+   * followed to the end at a quarter- or sixth-integer spin more than 0.003 away does not count:
+   * it is named as that weaker resonance.
+   */
+  function nearBalance(o, xeq) {
+    const followed = o.how === 'settled' || o.how === 'steady'; // not extrapolated
+    return Math.abs(o.x - xeq) < 0.005 && !(weakName(o.x) && followed && Math.abs(o.x - xeq) > 0.003);
+  }
   /** Where the planets that are not locked ended up, in words. */
   function freeSummary(ens, xeq) {
     let nb = 0;
     let lo = Infinity;
     let hi = -Infinity;
     const weak = {};
+    const weakAvg = {}; // the same spins, reached by the last-resort test (how === 'steady')
     let other = 0;
     let olo = Infinity;
     let ohi = -Infinity;
+    let avg = 0; // how many of the planets counted here were passed by the last-resort test
     for (let k = 0; k < ens.runs; k++) {
       const o = ens.outcomes[k];
       if (!o || o.kind !== 'free') continue;
       const name = weakName(o.x);
-      if (Math.abs(o.x - xeq) < 0.005 && !(name && o.how === 'settled' && Math.abs(o.x - xeq) > 0.003)) {
+      if (o.how === 'steady') avg++;
+      if (nearBalance(o, xeq)) {
         nb++;
         if (o.x < lo) lo = o.x;
         if (o.x > hi) hi = o.x;
       } else if (name && o.how === 'settled') weak[name] = (weak[name] || 0) + 1;
+      else if (name && o.how === 'steady') weakAvg[name] = (weakAvg[name] || 0) + 1;
       else {
         other++;
         if (o.x < olo) olo = o.x;
@@ -666,14 +708,21 @@
     const parts = [];
     if (nb) parts.push(group(nb) + ' at or coasting to ' + span(lo, hi) + ' turns per orbit (sunrise to sunrise ' + solarDay(0.5 * (lo + hi)) + ')');
     for (const name of Object.keys(weak)) parts.push(group(weak[name]) + ' resting on ' + name + ', a weaker, higher-order resonance the formula ignores');
+    for (const name of Object.keys(weakAvg)) parts.push(group(weakAvg[name]) + ' averaging ' + name + ', a weaker, higher-order resonance the formula ignores');
     if (other) parts.push(group(other) + ' steady at ' + span(olo, ohi) + ', short of the balance point');
-    return parts.join('; ') + '.';
+    let text = parts.join('; ') + '.';
+    if (avg) {
+      const st = M.STEADY;
+      text += ' For ' + group(avg) + ' of these the spin given is an average: ' + (avg === 1 ? 'it' : 'they') + ' did not pass the test for a spin at rest, but ' + (avg === 1 ? 'its' : 'their') +
+        ' average spin over each of the run\'s last ' + st.blocks + ' stretches of ' + group(st.block) + ' orbits was the same to within ' + st.tol + ' turns per orbit.';
+    }
+    return text;
   }
 
   function renderVerdict() {
     const ens = S.ens;
     const el = $('verdict');
-    if (!ens || !ens.finished) { el.textContent = ''; return; }
+    if (!ens || !ens.finished) { el.textContent = ''; $('caveat').textContent = ''; return; }
     const rows = ens.table();
     let top = rows[0];
     for (let i = 1; i < rows.length; i++) if (rows[i].count > top.count) top = rows[i];
@@ -685,21 +734,60 @@
       const right = S.prediction === 'split' ? split : (!split && S.prediction === top.key);
       text += right ? 'You called it. ' : 'Not what you predicted. ';
     }
-    text += group(top.count) + ' of ' + group(n) + ' ended ' + (top.key === 'free' ? 'not locked at all' : keyName(top.key).toLowerCase()) + '. ';
+    const undText = function (k) { return (k === 1 ? ' is' : ' are') + ' undecided: the run\'s tests could not tell how ' + (k === 1 ? 'it' : 'they') + ' ended before it stopped following ' + (k === 1 ? 'it' : 'them') + ' (the Undecided row says which tests). '; };
+    if (top.key === 'undecided') text += group(top.count) + ' of ' + group(n) + undText(top.count);
+    else text += group(top.count) + ' of ' + group(n) + ' ended ' + (top.key === 'free' ? 'not locked at all' : keyName(top.key).toLowerCase()) + '. ';
     const P = ens.params;
     const xeq = M.equilibriumSpin(P.e, P.law);
     if (top.key === 'free') {
-      text += 'They are coasting to about ' + xeq.toFixed(2) + ' turns per orbit, the one spin at which this tide\'s push near closest approach, where the star sweeps across the sky faster than the planet turns, cancels its braking over the rest of the orbit. ';
+      // only the planets the Not locked row counts as at or near the balance point are said to be coasting to it
+      let near = 0;
+      for (let k = 0; k < ens.runs; k++) if (ens.outcomes[k] && ens.outcomes[k].kind === 'free' && nearBalance(ens.outcomes[k], xeq)) near++;
+      const where = 'about ' + xeq.toFixed(2) + ' turns per orbit, the one spin at which this tide\'s push near closest approach, where the star sweeps across the sky faster than the planet turns, cancels its braking over the rest of the orbit';
+      if (near === top.count) text += 'They are coasting to ' + where + '. ';
+      else if (near > 0) text += group(near) + ' of them are at or coasting to ' + where + '; the other ' + group(top.count - near) + ' ended at other spins, which the Not locked row lists. ';
+      else text += 'They did not end at the spin where this tide\'s push and its braking cancel (' + xeq.toFixed(2) + ' turns per orbit); the Not locked row lists where they ended. ';
     }
     if (!cnt('p1') && xeq > 1.03 && P.x0 > xeq) {
-      text += 'None ended with one face to the star, and on an orbit this stretched none could: braking stops at ' + xeq.toFixed(2) + ', well short of one turn per orbit. ';
+      text += 'None ended with one face to the star, and under this tide law none could on an orbit this stretched: braking stops at ' + xeq.toFixed(2) + ', well short of one turn per orbit. ';
     }
     if (cnt('p1.5') && top.key !== 'p1.5') {
       const w = M.wilson(cnt('p1.5'), n);
       text += group(cnt('p1.5')) + ' (' + pct(cnt('p1.5') / n) + ', 95% interval ' + pct(w[0]) + ' to ' + pct(w[1]) + ') were caught on the way down at three turns per two orbits, which is where the real Mercury is. ';
     }
-    if (cnt('undecided')) text += group(cnt('undecided')) + ' had not settled when the clock ran out. ';
-    text += 'Nothing but the starting angle differed between them.';
+    if (cnt('undecided') && top.key !== 'undecided') text += group(cnt('undecided')) + undText(cnt('undecided'));
+    text += P.jitter > 0
+      ? 'Nothing differed between them but the starting angle and a small spread in starting spin: each began within ' + (P.jitter / 2).toFixed(2) + ' turns per orbit of ' + P.x0.toFixed(2) + '.'
+      : 'Nothing differed between them but the starting angle: every one began at exactly ' + P.x0.toFixed(2) + ' turns per orbit, so the share caught here is that of one exact spin, which need not be the lottery\'s odds.';
+    el.textContent = text;
+    $('caveat').textContent = 'This is the answer of one textbook tide law on a fixed orbit, not the odds for a real planet. For Mercury, tide laws fitted to how rock flexes, which this page does not simulate, are reported to make three turns per two orbits the likeliest ending or a certain one, and under them the balance point these planets coast to is not a stable resting place (Makarov 2012; Noyelles and others 2014). And where this page\'s tide law was run on an orbit left free to wander, most of the planets that ended at 3:2 were caught not at their first meeting with the resonance but at a later one (Correia and Laskar 2004).';
+  }
+
+  /** Under the stripes: how bunched this run's endings are along the strip, as counted. */
+  function renderBarNote() {
+    const ens = S.ens;
+    const el = $('barNote');
+    if (!ens || !ens.finished) { el.textContent = ''; return; }
+    const g = M.stripGroups(ens.outcomes);
+    const P = ens.params;
+    const chance = Math.round(g.shuffled);
+    let text = P.jitter > 0
+      ? 'In this run the starting spins were spread over ' + (P.x0 - P.jitter / 2).toFixed(2) + ' to ' + (P.x0 + P.jitter / 2).toFixed(2) + ' turns per orbit. '
+      : 'In this run every planet started at exactly ' + P.x0.toFixed(4) + ' turns per orbit. ';
+    if (g.caught === 0) text += 'No planet was held by a resonance, so the strip is one colour.';
+    else if (g.caught === g.n) text += 'Every planet was held by a resonance, so there is nothing to bunch.';
+    else {
+      text += 'The ' + group(g.caught) + ' planets held by a resonance fall into ' + group(g.groups) + ' unbroken group' + (g.groups === 1 ? '' : 's') + ' of neighbours along the strip; dealt out at random they would make about ' + group(chance) + '. ';
+      // how far below chance, in standard deviations of the number of groups on a ring
+      const k = g.caught;
+      const n = g.n;
+      const sd = n > 2 ? Math.sqrt(k * (k - 1) * (n - k) * (n - k - 1) / ((n - 1) * (n - 1) * (n - 2))) : 0;
+      const bunched = sd > 0 && (g.shuffled - g.groups) / sd >= 3;
+      if (P.jitter > 0) text += bunched ? 'That is fewer groups than chance would make, even with the spread in spin.' : 'Tick the box and run again to see the same strip with every planet at exactly one spin.';
+      else if (bunched && g.groups <= 0.6 * g.shuffled) text += 'At one exact spin the starting angle decides the ending, band by band. Which bands depends on the exact spin (for the Mercury preset a change of 0.0001 turns per orbit moves them to other angles; README, section Q), so the share caught at one exact spin is not the lottery\'s odds.';
+      else if (bunched) text += 'That is fewer groups than chance would make: at one exact spin the endings are bunched by starting angle here too, if less sharply than at the Mercury preset. The share caught at one exact spin is not the lottery\'s odds.';
+      else text += 'That is no different from chance with this many planets. If there are bands at these settings they are finer than this strip can show; either way the share caught at one exact spin need not be the lottery\'s odds.';
+    }
     el.textContent = text;
   }
 
@@ -941,7 +1029,9 @@
       const x = run.done && run.outcome.kind === 'locked' ? run.outcome.p : run.spinNow();
       $('roSpin').textContent = x.toFixed(3);
       $('roOrbit').textContent = group(watchOrbit(W));
-      let state = W.paused ? 'paused' : 'slipping: the tide is still changing its spin';
+      // true of every planet still being followed, whatever it is doing (one slipping steadily
+      // past a weaker resonance is followed to the end of its run with its average spin unchanged)
+      let state = W.paused ? 'paused' : 'still being followed: none of the run\'s tests for an ending has passed yet';
       let day = 'not settled yet';
       if (run.done) {
         const o = run.outcome;
@@ -960,13 +1050,49 @@
           }
           day = solarDay(o.p);
         } else if (o.kind === 'free') {
-          state = 'not locked. No resonance is left in its way, so the run stopped following it; it is coasting to ' + o.x.toFixed(3);
-          day = solarDay(o.x) + ', once it gets there';
-        } else state = 'undecided after ' + group(o.orbits) + ' orbits';
+          const r = freeReadout(o, W.xeq);
+          state = r.state;
+          day = r.day;
+        } else state = 'undecided: after ' + group(o.orbits) + ' orbits the run gave up without its tests being able to tell how this planet ended';
       }
       $('roDay').textContent = day;
       $('roState').textContent = state;
     }
+  }
+
+  /** Words for a watched planet that ended not locked, by how its run ended and where. */
+  function freeReadout(o, xeq) {
+    if (o.how === 'extrapolated') {
+      return {
+        state: 'not locked. No resonance is left in its way, so the run stopped following it; it is coasting to ' + o.x.toFixed(3),
+        day: solarDay(o.x) + ', once it gets there',
+      };
+    }
+    // followed to the end
+    const name = weakName(o.x);
+    if (o.how === 'steady') {
+      // the last resort: it never passed the test for a spin at rest, but its long averages agree
+      const st = M.STEADY;
+      return {
+        state: 'steady on average: it did not pass the test for a spin at rest in ' + group(o.orbits) + ' orbits, but its average spin over each of the last ' + st.blocks + ' stretches of ' + group(st.block) +
+          ' orbits was the same to within ' + st.tol + ': ' + o.x.toFixed(3) + ' turns per orbit' + (name ? ', which is ' + name + ', a weaker, higher-order resonance' : '') + ' (the tally counts it as not locked)',
+        day: solarDay(o.x) + ', on average',
+      };
+    }
+    const after = ' after ' + group(o.orbits) + ' orbits, followed to the end';
+    if (name && Math.abs(o.x - xeq) > 0.003) {
+      return { state: 'at rest on ' + name + ', a weaker, higher-order resonance, at ' + o.x.toFixed(3) + ' turns per orbit' + after + ' (the tally counts it as not locked)', day: solarDay(o.x) };
+    }
+    if (Math.abs(o.x - xeq) < 0.002) {
+      return { state: 'not locked: settled at ' + o.x.toFixed(3) + ', where this tide\'s push and its braking cancel,' + after, day: solarDay(o.x) };
+    }
+    return { state: 'not locked: settled at ' + o.x.toFixed(3) + ' turns per orbit, ' + Math.abs(o.x - xeq).toFixed(3) + ' from the tide\'s balance point at ' + xeq.toFixed(3) + ',' + after, day: solarDay(o.x) };
+  }
+  /** The caption under the orbit picture must describe what is drawn: slow motion, or eight stills. */
+  function setOrbitCaption() {
+    $('orbitCap').textContent = mqReduced.matches
+      ? 'The planet at its present spin, as eight stills of one orbit (this device asks for reduced motion, so the picture does not move; it is redrawn every second and a half while the planet is still being braked). The oval\'s stretch is exaggerated a thousand times or more.'
+      : 'The planet at its present spin, slowed down so you can see it turn: one orbit takes about five seconds here. The oval\'s stretch is exaggerated a thousand times or more.';
   }
 
   // --- the slow-motion picture of the orbit
@@ -1111,15 +1237,26 @@
     let above = 0;
     let aboveN = 0;
     let und = 0;
+    let undEdge = 0;
+    let grip = Infinity; // torque needed to hold 1:1 over the most the star's grip can supply, at best
     for (let i = 0; i < W.pts.length; i++) {
       const pt = W.pts[i];
+      grip = Math.min(grip, M.gripRatio(1, pt.e, W.params.alpha, W.params.kappa, W.params.law));
       if (!pt.ens || !pt.ens.finished) continue;
       und += pt.ens.tally.undecided || 0;
+      if (SWEEP_FACTORS[i] === 1) undEdge += pt.ens.tally.undecided || 0;
       if (SWEEP_FACTORS[i] < 1) { below += pt.ens.tally.p1 || 0; belowN += pt.ens.finished; }
       if (SWEEP_FACTORS[i] > 1) { above += pt.ens.tally.p1 || 0; aboveN += pt.ens.finished; }
     }
-    $('sweepStatus').textContent = (stopped ? 'Stopped. ' : '') + 'Below the predicted edge (' + W.ec.toFixed(4) + '): ' + below + ' of ' + belowN + ' locked. Above it: ' + above + ' of ' + aboveN + '.' +
-      (und ? ' ' + und + ' were undecided; right at the edge a planet takes for ever to make up its mind.' : '');
+    let text = (stopped ? 'Stopped. ' : '') + 'Below the predicted edge (' + W.ec.toFixed(4) + '): ' + below + ' of ' + belowN + ' locked. Above it: ' + above + ' of ' + aboveN + '.';
+    if (grip >= 1) {
+      text += ' The predicted edge assumes a slow tide, and this one is too strong for this shape: at every eccentricity swept, holding the planet at one turn per orbit would take at least ' + grip.toFixed(1) +
+        ' times the torque that the star\'s pull on a planet this round can supply. So no lock is to be expected here, and the edge is not to blame. Weaken the tide or make the planet more egg-shaped.';
+    }
+    if (und) {
+      text += ' For ' + und + ' the run\'s tests could not tell an ending before it stopped following them' + (undEdge === und ? ', all of them at the predicted edge itself.' : '.');
+    }
+    $('sweepStatus').textContent = text;
   }
   function drawCliff() {
     const c = fit($('cliffC'));
@@ -1180,7 +1317,7 @@
         ctx.beginPath(); ctx.arc(x, Y(u / n), 4.5, 0, TWO_PI); ctx.stroke();
       }
     }
-    $('cliffCap').textContent = 'Share of runs ending locked 1:1 against eccentricity (filled dots, with 95% intervals; a red ring is the share left undecided). The dashed line is the theory: every planet locks below ' + ec.toFixed(4) + ' and none above.';
+    $('cliffCap').textContent = 'Share of runs ending locked 1:1 against eccentricity (filled dots, with 95% intervals; a red ring is the share left undecided). The dashed line is the slow-tide theory: every planet locks below ' + ec.toFixed(4) + ' and none above.';
   }
 
   // ------------------------------------------------------------ the days
@@ -1337,6 +1474,16 @@
     for (const id of ['eIn', 'aIn', 'kIn', 'xIn']) $(id).addEventListener('input', readControls);
     const radios = document.querySelectorAll('input[name="law"]');
     for (let i = 0; i < radios.length; i++) radios[i].addEventListener('change', readControls);
+    $('sameSpin').addEventListener('change', function () {
+      S.sameSpin = !!this.checked;
+      updatePredictText();
+      if (S.ens) {
+        S.stale = true;
+        document.querySelector('.lottery').classList.add('stale');
+        if (!S.ensRunning) $('ensStatus').textContent = 'The settings have changed since this run. Run again to see the new planets.';
+      }
+    });
+    if (mqReduced.addEventListener) mqReduced.addEventListener('change', setOrbitCaption);
     $('sweepBtn').addEventListener('click', function () { startSweep(); });
     $('sweepStop').addEventListener('click', function () { if (S.sweep && S.sweep.running) endSweep(true); });
     window.addEventListener('resize', function () {
@@ -1348,6 +1495,8 @@
       const onScheme = function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(redrawAll, 200); };
       if (mq.addEventListener) mq.addEventListener('change', onScheme);
     }
+    S.sameSpin = !!$('sameSpin').checked;
+    setOrbitCaption();
     syncControls();
     renderTheory();
     updatePredictText();
@@ -1359,7 +1508,7 @@
     window.requestAnimationFrame(frame);
   }
 
-  window.__dayLottery = { S: S, startEnsemble: startEnsemble, startWatch: startWatch, startSweep: startSweep, setParams: setParams, CLEAR_COOLDOWN: CLEAR_COOLDOWN };
+  window.__dayLottery = { S: S, startEnsemble: startEnsemble, startWatch: startWatch, startSweep: startSweep, setParams: setParams, freeReadout: freeReadout, renderTally: renderTally, renderVerdict: renderVerdict, CLEAR_COOLDOWN: CLEAR_COOLDOWN };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

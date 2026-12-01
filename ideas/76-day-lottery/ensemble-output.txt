@@ -1,29 +1,32 @@
-Output of `node ideas/76-day-lottery/ensemble.mjs`, saved as run (the sections were run as separate processes;
-the timings at the ends of the lines are from a shared machine and vary). Same seeds, same output.
+Output of `node ideas/76-day-lottery/ensemble.mjs`, saved as run (the sections were run as separate processes, four at a time;
+the timings at the ends of the lines are from a shared machine and vary). Same seeds, same output. Sections A to N are, line for line,
+what the first version printed; O to V were added after the independent review.
+Second revision: the constant-Q line of section I was run again, because the planets it listed as undecided are now counted as free
+by the last-resort test (the line says how many); its linear line and every other section are as they were. Section W is new.
 
 A. Mercury, linear tide, from 1.75 turns per orbit: capture at 3:2 against tide strength
   kappa=0.00004: n=4000 seed=101 steps/orbit=32 eta=0.369 | 3:2 256 = 6.40% [5.68%, 7.20%] | free 3744 = 93.60% [92.80%, 94.32%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2553–1.2592, balance point 1.2568 | 0.11M steps/run, 8 s
-  kappa=0.00002: n=4000 seed=102 steps/orbit=32 eta=0.185 | 3:2 275 = 6.88% [6.13%, 7.70%] | free 3725 = 93.13% [92.30%, 93.87%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2561–1.2584, balance point 1.2568 | 0.21M steps/run, 13 s
-  kappa=0.00001: n=4000 seed=103 steps/orbit=32 eta=0.092 | 3:2 295 = 7.38% [6.61%, 8.23%] | free 3705 = 92.63% [91.77%, 93.39%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 29 s
-  kappa=0.000005: n=4000 seed=104 steps/orbit=32 eta=0.046 | 3:2 281 = 7.03% [6.27%, 7.86%] | free 3719 = 92.97% [92.14%, 93.73%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2571–1.2578, balance point 1.2568 | 0.82M steps/run, 59 s
-  kappa=0.0000025: n=4000 seed=105 steps/orbit=32 eta=0.023 | 3:2 300 = 7.50% [6.72%, 8.36%] | free 3700 = 92.50% [91.64%, 93.28%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2572–1.2576, balance point 1.2568 | 1.63M steps/run, 109 s
+  kappa=0.00002: n=4000 seed=102 steps/orbit=32 eta=0.185 | 3:2 275 = 6.88% [6.13%, 7.70%] | free 3725 = 93.13% [92.30%, 93.87%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2561–1.2584, balance point 1.2568 | 0.21M steps/run, 14 s
+  kappa=0.00001: n=4000 seed=103 steps/orbit=32 eta=0.092 | 3:2 295 = 7.38% [6.61%, 8.23%] | free 3705 = 92.63% [91.77%, 93.39%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 32 s
+  kappa=0.000005: n=4000 seed=104 steps/orbit=32 eta=0.046 | 3:2 281 = 7.03% [6.27%, 7.86%] | free 3719 = 92.97% [92.14%, 93.73%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2571–1.2578, balance point 1.2568 | 0.82M steps/run, 79 s
+  kappa=0.0000025: n=4000 seed=105 steps/orbit=32 eta=0.023 | 3:2 300 = 7.50% [6.72%, 8.36%] | free 3700 = 92.50% [91.64%, 93.28%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2572–1.2576, balance point 1.2568 | 1.63M steps/run, 148 s
 
 B. Mercury, linear tide, from 2.25: 2:1 then 3:2, against tide strength
-  kappa=0.00001: n=6000 seed=201 steps/orbit=32 eta=0.549 | 2:1 87 = 1.45% [1.18%, 1.79%] | 3:2 493 = 8.22% [7.55%, 8.94%] | free 5420 = 90.33% [89.56%, 91.06%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2567–1.2580, balance point 1.2568 | 0.66M steps/run, 70 s
-  kappa=0.000005: n=6000 seed=202 steps/orbit=32 eta=0.274 | 2:1 82 = 1.37% [1.10%, 1.69%] | 3:2 412 = 6.87% [6.25%, 7.53%] | free 5506 = 91.77% [91.04%, 92.44%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2570–1.2578, balance point 1.2568 | 1.31M steps/run, 143 s
-  kappa=0.0000025: n=6000 seed=203 steps/orbit=32 eta=0.137 | 2:1 106 = 1.77% [1.46%, 2.13%] | 3:2 433 = 7.22% [6.59%, 7.90%] | free 5461 = 91.02% [90.27%, 91.71%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2572–1.2576, balance point 1.2568 | 2.61M steps/run, 314 s
+  kappa=0.00001: n=6000 seed=201 steps/orbit=32 eta=0.549 | 2:1 87 = 1.45% [1.18%, 1.79%] | 3:2 493 = 8.22% [7.55%, 8.94%] | free 5420 = 90.33% [89.56%, 91.06%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2567–1.2580, balance point 1.2568 | 0.66M steps/run, 76 s
+  kappa=0.000005: n=6000 seed=202 steps/orbit=32 eta=0.274 | 2:1 82 = 1.37% [1.10%, 1.69%] | 3:2 412 = 6.87% [6.25%, 7.53%] | free 5506 = 91.77% [91.04%, 92.44%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2570–1.2578, balance point 1.2568 | 1.31M steps/run, 149 s
+  kappa=0.0000025: n=6000 seed=203 steps/orbit=32 eta=0.137 | 2:1 106 = 1.77% [1.46%, 2.13%] | 3:2 433 = 7.22% [6.59%, 7.90%] | free 5461 = 91.02% [90.27%, 91.71%] | formula: 2:1 1.84%, 3:2 7.59%, free 90.57% | free ends 1.2572–1.2576, balance point 1.2568 | 2.61M steps/run, 340 s
 
 C. Mercury, constant-Q tide, from 1.75
-  kappa=0.00001: n=4000 seed=301 steps/orbit=64 eta=0.193 | 3:2 634 = 15.85% [14.75%, 17.01%] | free 3366 = 84.15% [82.99%, 85.25%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 0.53M steps/run, 35 s
-  kappa=0.000005: n=4000 seed=302 steps/orbit=64 eta=0.096 | 3:2 651 = 16.28% [15.16%, 17.45%] | free 3349 = 83.73% [82.55%, 84.84%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 1.05M steps/run, 81 s
-  kappa=0.0000025: n=4000 seed=303 steps/orbit=64 eta=0.048 | 3:2 736 = 18.40% [17.23%, 19.63%] | free 3264 = 81.60% [80.37%, 82.77%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.07M steps/run, 140 s
+  kappa=0.00001: n=4000 seed=301 steps/orbit=64 eta=0.193 | 3:2 634 = 15.85% [14.75%, 17.01%] | free 3366 = 84.15% [82.99%, 85.25%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 0.53M steps/run, 51 s
+  kappa=0.000005: n=4000 seed=302 steps/orbit=64 eta=0.096 | 3:2 651 = 16.28% [15.16%, 17.45%] | free 3349 = 83.73% [82.55%, 84.84%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 1.05M steps/run, 100 s
+  kappa=0.0000025: n=4000 seed=303 steps/orbit=64 eta=0.048 | 3:2 736 = 18.40% [17.23%, 19.63%] | free 3264 = 81.60% [80.37%, 82.77%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.07M steps/run, 154 s
 
 D. Time step: the default case at 32, 64 and 128 steps per orbit; constant-Q at 64 and 128
-  linear, steps=32: n=3000 seed=401 steps/orbit=32 eta=0.092 | 3:2 229 = 7.63% [6.74%, 8.64%] | free 2771 = 92.37% [91.36%, 93.26%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 31 s
-  linear, steps=64: n=3000 seed=402 steps/orbit=64 eta=0.092 | 3:2 198 = 6.60% [5.77%, 7.55%] | free 2802 = 93.40% [92.45%, 94.23%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.83M steps/run, 35 s
-  linear, steps=128: n=3000 seed=403 steps/orbit=128 eta=0.092 | 3:2 209 = 6.97% [6.11%, 7.93%] | free 2791 = 93.03% [92.07%, 93.89%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 1.65M steps/run, 60 s
-  constant-Q, kappa=5e-6, steps=64: n=3000 seed=404 steps/orbit=64 eta=0.096 | 3:2 501 = 16.70% [15.41%, 18.08%] | free 2499 = 83.30% [81.92%, 84.59%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 1.05M steps/run, 67 s
-  constant-Q, kappa=5e-6, steps=128: n=3000 seed=405 steps/orbit=128 eta=0.096 | 3:2 487 = 16.23% [14.96%, 17.60%] | free 2513 = 83.77% [82.40%, 85.04%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3562–1.3568, balance point 1.3515 | 2.08M steps/run, 100 s
+  linear, steps=32: n=3000 seed=401 steps/orbit=32 eta=0.092 | 3:2 229 = 7.63% [6.74%, 8.64%] | free 2771 = 92.37% [91.36%, 93.26%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 27 s
+  linear, steps=64: n=3000 seed=402 steps/orbit=64 eta=0.092 | 3:2 198 = 6.60% [5.77%, 7.55%] | free 2802 = 93.40% [92.45%, 94.23%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.83M steps/run, 45 s
+  linear, steps=128: n=3000 seed=403 steps/orbit=128 eta=0.092 | 3:2 209 = 6.97% [6.11%, 7.93%] | free 2791 = 93.03% [92.07%, 93.89%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 1.65M steps/run, 71 s
+  constant-Q, kappa=5e-6, steps=64: n=3000 seed=404 steps/orbit=64 eta=0.096 | 3:2 501 = 16.70% [15.41%, 18.08%] | free 2499 = 83.30% [81.92%, 84.59%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 1.05M steps/run, 56 s
+  constant-Q, kappa=5e-6, steps=128: n=3000 seed=405 steps/orbit=128 eta=0.096 | 3:2 487 = 16.23% [14.96%, 17.60%] | free 2513 = 83.77% [82.40%, 85.04%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3562–1.3568, balance point 1.3515 | 2.08M steps/run, 109 s
 
 E. The 1:1 edge: 40 planets from 1.2 turns per orbit at each eccentricity, as a multiple of the predicted edge
   alpha=0.00003 kappa=0.00001 linear: predicted edge e=0.03171 | locked of 40 at 0.9: 40, 0.96: 40, 0.98: 40, 0.99: 40, 1.01: 0, 1.02: 0, 1.04: 0, 1.1: 0 | above the edge the free ones settle at 1.01: 1.0042–1.0042, 1.02: 1.0047–1.0047, 1.04: 1.0053–1.0053, 1.1: 1.0066–1.0066
@@ -35,16 +38,16 @@ E. The 1:1 edge: 40 planets from 1.2 turns per orbit at each eccentricity, as a 
   alpha=0.00012 kappa=0.00001 constant-Q: predicted edge e=0.03583 | locked of 40 at 0.9: 40, 0.96: 40, 0.98: 40, 0.99: 40, 1.01: 0, 1.02: 0, 1.04: 0, 1.1: 0 | above the edge the free ones settle at 1.01: 1.0080–1.0080, 1.02: 1.0090–1.0090, 1.04: 1.0103–1.0103, 1.1: 1.0130–1.0130
 
 F. The headline against the planet's shape and the orbit's eccentricity (linear tide, from 1.75)
-  (B-A)/C = 9.35e-5, the whole planet from MESSENGER gravity: n=4000 seed=601 steps/orbit=32 eta=0.118 | 3:2 239 = 5.97% [5.28%, 6.75%] | free 3761 = 94.03% [93.25%, 94.72%] | formula: 3:2 6.86%, free 93.14% | free ends 1.2567–1.2576, balance point 1.2568 | 0.42M steps/run, 27 s
-  (B-A)/C = 2.18e-4, the mantle alone (Margot et al. 2012): n=4000 seed=602 steps/orbit=32 eta=0.052 | 3:2 390 = 9.75% [8.87%, 10.71%] | free 3610 = 90.25% [89.29%, 91.13%] | formula: 3:2 10.28%, free 89.72% | free ends 1.2568–1.2599, balance point 1.2568 | 0.40M steps/run, 27 s
-  e=0.1: n=2000 seed=611 steps/orbit=32 eta=0.246 | 3:2 47 = 2.35% [1.77%, 3.11%] | free 1953 = 97.65% [96.89%, 98.23%] | formula: 3:2 3.16%, free 96.84% | free ends 1.0602–1.0602, balance point 1.0601 | 3.86M steps/run, 115 s
-  e=0.15: n=2000 seed=612 steps/orbit=32 eta=0.154 | 3:2 84 = 4.20% [3.41%, 5.17%] | free 1916 = 95.80% [94.83%, 96.59%] | formula: 3:2 4.58%, free 95.42% | free ends 1.1278–1.1370, balance point 1.1354 | 0.81M steps/run, 28 s
-  e=0.25: n=2000 seed=613 steps/orbit=32 eta=0.047 | 3:2 323 = 16.15% [14.60%, 17.83%] | free 1677 = 83.85% [82.17%, 85.40%] | formula: 3:2 16.28%, free 83.72% | free ends 1.3807–1.3826, balance point 1.3813 | 0.52M steps/run, 18 s
-  e=0.28: n=2000 seed=614 steps/orbit=48 eta=0.011 | 3:2 1475 = 73.75% [71.78%, 75.63%] | free 525 = 26.25% [24.37%, 28.22%] | formula: 3:2 75.85%, free 24.15% | free ends 1.4827–1.4828, balance point 1.4821 | 1.43M steps/run, 46 s
-  e=0.3: n=2000 seed=615 steps/orbit=48 eta=0.000 | free 2000 = 100.00% [99.81%, 100.00%] | formula: free 100.00% | free ends 1.5572–1.5572, balance point 1.5571 | 2.88M steps/run, 75 s
+  (B-A)/C = 9.35e-5, the whole planet from MESSENGER gravity: n=4000 seed=601 steps/orbit=32 eta=0.118 | 3:2 239 = 5.97% [5.28%, 6.75%] | free 3761 = 94.03% [93.25%, 94.72%] | formula: 3:2 6.86%, free 93.14% | free ends 1.2567–1.2576, balance point 1.2568 | 0.42M steps/run, 30 s
+  (B-A)/C = 2.18e-4, the mantle alone (Margot et al. 2012): n=4000 seed=602 steps/orbit=32 eta=0.052 | 3:2 390 = 9.75% [8.87%, 10.71%] | free 3610 = 90.25% [89.29%, 91.13%] | formula: 3:2 10.28%, free 89.72% | free ends 1.2568–1.2599, balance point 1.2568 | 0.40M steps/run, 28 s
+  e=0.1: n=2000 seed=611 steps/orbit=32 eta=0.246 | 3:2 47 = 2.35% [1.77%, 3.11%] | free 1953 = 97.65% [96.89%, 98.23%] | formula: 3:2 3.16%, free 96.84% | free ends 1.0602–1.0602, balance point 1.0601 | 3.86M steps/run, 120 s
+  e=0.15: n=2000 seed=612 steps/orbit=32 eta=0.154 | 3:2 84 = 4.20% [3.41%, 5.17%] | free 1916 = 95.80% [94.83%, 96.59%] | formula: 3:2 4.58%, free 95.42% | free ends 1.1278–1.1370, balance point 1.1354 | 0.81M steps/run, 41 s
+  e=0.25: n=2000 seed=613 steps/orbit=32 eta=0.047 | 3:2 323 = 16.15% [14.60%, 17.83%] | free 1677 = 83.85% [82.17%, 85.40%] | formula: 3:2 16.28%, free 83.72% | free ends 1.3807–1.3826, balance point 1.3813 | 0.52M steps/run, 26 s
+  e=0.28: n=2000 seed=614 steps/orbit=48 eta=0.011 | 3:2 1475 = 73.75% [71.78%, 75.63%] | free 525 = 26.25% [24.37%, 28.22%] | formula: 3:2 75.85%, free 24.15% | free ends 1.4827–1.4828, balance point 1.4821 | 1.43M steps/run, 59 s
+  e=0.3: n=2000 seed=615 steps/orbit=48 eta=0.000 | free 2000 = 100.00% [99.81%, 100.00%] | formula: free 100.00% | free ends 1.5572–1.5572, balance point 1.5571 | 2.88M steps/run, 99 s
 
 G. Mercury spun up from 0.25 (linear tide)
-  kappa=1e-5: n=4000 seed=701 steps/orbit=32 eta=1.777 | 1:1 302 = 7.55% [6.77%, 8.41%] | 1:2 13 = 0.33% [0.19%, 0.56%] | free 3685 = 92.13% [91.25%, 92.92%] | formula: 1:2 1.02%, 1:1 8.43%, free 90.55% | free ends 1.2499–1.2567, balance point 1.2568 | 2.98M steps/run, 181 s
+  kappa=1e-5: n=4000 seed=701 steps/orbit=32 eta=1.777 | 1:1 302 = 7.55% [6.77%, 8.41%] | 1:2 13 = 0.33% [0.19%, 0.56%] | free 3685 = 92.13% [91.25%, 92.92%] | formula: 1:2 1.02%, 1:1 8.43%, free 90.55% | free ends 1.2499–1.2567, balance point 1.2568 | 2.98M steps/run, 203 s
   of the 3685 free: 3616 within 0.003 of the balance point, 69 resting within 0.002 of 1.25 (5:4) = 1.73% [1.37%, 2.18%] of all runs, 0 elsewhere
 
 H. Does stopping early change any ending? Same planets, with and without the shortcut
@@ -55,24 +58,140 @@ H. Does stopping early change any ending? Same planets, with and without the sho
 
 I. The corner of the sliders: most egg-shaped, most stretched, fastest start
   linear: n=400 seed=901 steps/orbit=64 eta=0.042 | 3:1 42 = 10.50% [7.86%, 13.89%] | 5:2 71 = 17.75% [14.32%, 21.80%] | 2:1 254 = 63.50% [58.67%, 68.07%] | free 33 = 8.25% [5.93%, 11.36%] | formula: 3:1 8.95%, 5:2 18.72%, 2:1 72.33% | free ends 2.1666–2.7500, balance point 2.0451 | 0.98M steps/run, 7 s
-  constant-Q: n=400 seed=902 steps/orbit=128 eta=0.027 | 5:2 226 = 56.50% [51.60%, 61.27%] | free 167 = 41.75% [37.02%, 46.64%] | undecided 7 = 1.75% [0.85%, 3.57%] | formula: 5:2 54.11%, free 45.89% | free ends 2.2496–3.2501, balance point 2.2497 | 1.33M steps/run, 8 s
+  constant-Q: n=400 seed=902 steps/orbit=128 eta=0.027 | 5:2 226 = 56.50% [51.60%, 61.27%] | free 174 = 43.50% [38.73%, 48.40%] | formula: 5:2 54.11%, free 45.89% | free ends 2.2496–3.2501, balance point 2.2497 | 7 of the free passed only the last-resort test for a steady average spin, at 3.2500–3.2500 | 1.33M steps/run, 9 s
 
 J. The headline with a tighter interval: the default case, 16,000 runs at each of two tide strengths
-  kappa=1e-5: n=16000 seed=1001 steps/orbit=32 eta=0.092 | 3:2 1152 = 7.20% [6.81%, 7.61%] | free 14848 = 92.80% [92.39%, 93.19%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 104 s
-  kappa=5e-6: n=16000 seed=1002 steps/orbit=32 eta=0.046 | 3:2 1144 = 7.15% [6.76%, 7.56%] | free 14856 = 92.85% [92.44%, 93.24%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2570–1.2578, balance point 1.2568 | 0.82M steps/run, 207 s
+  kappa=1e-5: n=16000 seed=1001 steps/orbit=32 eta=0.092 | 3:2 1152 = 7.20% [6.81%, 7.61%] | free 14848 = 92.80% [92.39%, 93.19%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2567–1.2580, balance point 1.2568 | 0.41M steps/run, 125 s
+  kappa=5e-6: n=16000 seed=1002 steps/orbit=32 eta=0.046 | 3:2 1144 = 7.15% [6.76%, 7.56%] | free 14856 = 92.85% [92.44%, 93.24%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2570–1.2578, balance point 1.2568 | 0.82M steps/run, 238 s
 
 K. A Moon-like body (e = 0.0549, (B-A)/C = 2.2773e-4) braked from 1.2 turns per orbit
   predicted 1:1 edge for this shape: e = 0.0526 (linear), 0.0421 (constant-Q)
-  linear: n=200 seed=1101 steps/orbit=32 eta=0.000 | free 200 = 100.00% [98.12%, 100.00%] | formula: free 100.00% | free ends 1.0147–1.0147, balance point 1.0181 | 3.86M steps/run, 10 s
+  linear: n=200 seed=1101 steps/orbit=32 eta=0.000 | free 200 = 100.00% [98.12%, 100.00%] | formula: free 100.00% | free ends 1.0147–1.0147, balance point 1.0181 | 3.86M steps/run, 12 s
   constant-Q: n=200 seed=1102 steps/orbit=64 eta=0.000 | free 200 = 100.00% [98.12%, 100.00%] | formula: free 100.00% | free ends 1.0275–1.0275, balance point 1.0282 | 1.62M steps/run, 4 s
-  linear, e = 0.045: n=200 seed=1103 steps/orbit=32 eta=0.000 | 1:1 200 = 100.00% [98.12%, 100.00%] | formula: 1:1 100.00% | 1.89M steps/run, 5 s
+  linear, e = 0.045: n=200 seed=1103 steps/orbit=32 eta=0.000 | 1:1 200 = 100.00% [98.12%, 100.00%] | formula: 1:1 100.00% | 1.89M steps/run, 6 s
 
 L. Constant-Q at the weakest tide of section C again, with two more seeds
-  kappa=2.5e-6: n=4000 seed=1201 steps/orbit=64 eta=0.048 | 3:2 710 = 17.75% [16.60%, 18.96%] | free 3290 = 82.25% [81.04%, 83.40%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.08M steps/run, 146 s
-  kappa=2.5e-6: n=4000 seed=1202 steps/orbit=64 eta=0.048 | 3:2 733 = 18.32% [17.16%, 19.55%] | free 3267 = 81.67% [80.45%, 82.84%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.07M steps/run, 143 s
+  kappa=2.5e-6: n=4000 seed=1201 steps/orbit=64 eta=0.048 | 3:2 710 = 17.75% [16.60%, 18.96%] | free 3290 = 82.25% [81.04%, 83.40%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.08M steps/run, 143 s
+  kappa=2.5e-6: n=4000 seed=1202 steps/orbit=64 eta=0.048 | 3:2 733 = 18.32% [17.16%, 19.55%] | free 3267 = 81.67% [80.45%, 82.84%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 2.07M steps/run, 145 s
 
 M. Section J continued at half the tide strength of its second row: 16,000 runs
-  kappa=2.5e-6: n=16000 seed=1301 steps/orbit=32 eta=0.023 | 3:2 1252 = 7.83% [7.42%, 8.25%] | free 14748 = 92.17% [91.75%, 92.58%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2572–1.2576, balance point 1.2568 | 1.63M steps/run, 467 s
+  kappa=2.5e-6: n=16000 seed=1301 steps/orbit=32 eta=0.023 | 3:2 1252 = 7.83% [7.42%, 8.25%] | free 14748 = 92.17% [91.75%, 92.58%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2572–1.2576, balance point 1.2568 | 1.63M steps/run, 473 s
 
 N. Constant-Q from 2.25: is anything caught at 2:1?
-  kappa=1e-5: n=2000 seed=1401 steps/orbit=64 eta=0.193 | 3:2 316 = 15.80% [14.27%, 17.46%] | free 1684 = 84.20% [82.54%, 85.73%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 0.90M steps/run, 32 s
+  kappa=1e-5: n=2000 seed=1401 steps/orbit=64 eta=0.193 | 3:2 316 = 15.80% [14.27%, 17.46%] | free 1684 = 84.20% [82.54%, 85.73%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 0.90M steps/run, 33 s
+
+O. Constant-Q again at the two stronger tides of section C, with new seeds and more runs: was 16.3% at 5e-6 a low draw?
+  kappa=1e-5: n=12000 seed=1501 steps/orbit=64 eta=0.193 | 3:2 1968 = 16.40% [15.75%, 17.07%] | free 10032 = 83.60% [82.93%, 84.25%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 0.53M steps/run, 104 s
+  kappa=5e-6: n=16000 seed=1502 steps/orbit=64 eta=0.096 | 3:2 2744 = 17.15% [16.57%, 17.74%] | free 13256 = 82.85% [82.26%, 83.43%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 1.05M steps/run, 311 s
+
+P. Linear tide at half the weakest strength of sections A and M: 16,000 runs
+  kappa=1.25e-6: n=16000 seed=1601 steps/orbit=32 eta=0.012 | 3:2 1235 = 7.72% [7.32%, 8.14%] | free 14765 = 92.28% [91.86%, 92.68%] | formula: 3:2 7.73%, free 92.27% | free ends 1.2573–1.2576, balance point 1.2568 | 3.26M steps/run, 954 s
+
+Q. What the spread in starting spin does: 1,600 planets sorted by starting angle, for each of two seeds (within a seed every row has the same starting angles)
+  seed 1901, spins spread over 1.75 ± 0.01 (the default): 117 caught = 7.31% [6.14%, 8.69%] in 109 unbroken groups along the strip; dealt out at random they would make about 109
+  seed 1901, every spin exactly 1.75: 93 caught = 5.81% [4.77%, 7.07%] in 9 unbroken groups along the strip; dealt out at random they would make about 88
+  seed 1901, every spin exactly 1.7501: 71 caught = 4.44% [3.53%, 5.56%] in 9 unbroken groups along the strip; dealt out at random they would make about 68
+  seed 1901, every spin exactly 1.76: 130 caught = 8.13% [6.88%, 9.57%] in 11 unbroken groups along the strip; dealt out at random they would make about 120
+  seed 1901: the same starting angle caught at 1.75 and at 1.7501: 0 planets; at 1.75 and at 1.76: 7; with the spread and at exactly 1.75: 7
+  seed 1902, spins spread over 1.75 ± 0.01 (the default): 125 caught = 7.81% [6.60%, 9.23%] in 118 unbroken groups along the strip; dealt out at random they would make about 115
+  seed 1902, every spin exactly 1.75: 102 caught = 6.38% [5.28%, 7.68%] in 9 unbroken groups along the strip; dealt out at random they would make about 96
+  seed 1902, every spin exactly 1.7501: 77 caught = 4.81% [3.87%, 5.97%] in 9 unbroken groups along the strip; dealt out at random they would make about 73
+  seed 1902, every spin exactly 1.76: 131 caught = 8.19% [6.94%, 9.63%] in 11 unbroken groups along the strip; dealt out at random they would make about 120
+  seed 1902: the same starting angle caught at 1.75 and at 1.7501: 0 planets; at 1.75 and at 1.76: 11; with the spread and at exactly 1.75: 8
+  other presets, 400 planets, seed 1903, Mercury, other tide law (constant-Q, kappa=2.5e-6): every spin exactly the same, 50 held in 16 groups (at random about 44); spins spread, 65 held in 52 groups (at random about 55)
+  other presets, 400 planets, seed 1903, Mercury from a faster spin (2.25, kappa=2.5e-6): every spin exactly the same, 27 held in 24 groups (at random about 25); spins spread, 33 held in 28 groups (at random about 30)
+  other presets, 400 planets, seed 1903, Mercury from a slow spin (0.25): every spin exactly the same, 39 held in 28 groups (at random about 35); spins spread, 33 held in 32 groups (at random about 30)
+  other presets, 400 planets, seed 1903, more stretched orbit (e=0.28): every spin exactly the same, 304 held in 8 groups (at random about 73); spins spread, 310 held in 74 groups (at random about 70)
+
+R. Is it the same planets at a finer time step? 300 planets (seed 1801) at the default step, 4 times and 16 times finer
+  linear, kappa=1e-5: caught at 3:2 18 at 32 steps per orbit, 18 at 128 steps per orbit, 18 at 512 steps per orbit | 32 against 128 steps: same ending for 300 of 300, caught at both 18 | 32 against 512 steps: same ending for 300 of 300, caught at both 18 | 128 against 512 steps: same ending for 300 of 300, caught at both 18
+  constant-Q, kappa=5e-6: caught at 3:2 58 at 64 steps per orbit, 52 at 256 steps per orbit, 50 at 1024 steps per orbit | 64 against 256 steps: same ending for 190 of 300, caught at both 0 | 64 against 1024 steps: same ending for 192 of 300, caught at both 0 | 256 against 1024 steps: same ending for 288 of 300, caught at both 45
+
+S. The least egg-shaped planet under the strongest tides (12 runs each), and the cliff sweep there as the page runs it
+  e=0.206 alpha=0.00001 kappa=0.001 linear from 0.25: free 12; end spins 1.2568–1.2568, balance point 1.2568; followed for 17328–17328 orbits (first allowance 13858)
+  e=0.206 alpha=0.00001 kappa=0.0005 linear from 0.25: free 12; end spins 1.2568–1.2568, balance point 1.2568; followed for 17424–17424 orbits (first allowance 15715)
+  e=0.4 alpha=0.00001 kappa=0.001 constant-Q from 0.25: free 12; end spins 2.2486–2.2486, balance point 2.2497; followed for 16224–16224 orbits (first allowance 12781)
+  e=0.4 alpha=0.00001 kappa=0.001 constant-Q from 3.25: free 12; end spins 2.2486–2.2486, balance point 2.2497; followed for 17824–17824 orbits (first allowance 12781)
+  sweep, alpha=0.00001 kappa=0.001 linear: predicted edge e=0.0241; locked 1:1 below it 160 of 160, above it 0 of 160, undecided 0 of 360; torque needed to hold 1:1 over the most the star's grip can supply, at best below the edge: 0.15
+  sweep, alpha=0.00001 kappa=0.001 constant-Q: predicted edge e=0.0192; locked 1:1 below it 0 of 160, above it 0 of 160, undecided 0 of 360; torque needed to hold 1:1 over the most the star's grip can supply, at best below the edge: 3.10
+
+T. Constant-Q at half the weakest strength of sections C and L: 8,000 runs
+  kappa=1.25e-6: n=8000 seed=1701 steps/orbit=64 eta=0.024 | 3:2 1473 = 18.41% [17.58%, 19.28%] | free 6527 = 81.59% [80.72%, 82.42%] | formula: 3:2 18.41%, free 81.59% | free ends 1.3548–1.3553, balance point 1.3515 | 4.12M steps/run, 619 s
+
+U. A second integrator that shares no code with model.js, at one exact starting spin (Mercury, linear tide, kappa=1e-5): 1,800 evenly spaced starting angles
+  every spin exactly 1.75: 109 of 1800 caught = 6.06% in 9 bands of starting angle (degrees, to the nearest 0.1): 27.0–28.1, 39.8–40.6, 50.5–51.2, 61.3–62.2, 76.3–78.1, 99.9–101.9, 118.9–120.0, 133.6–134.7, 149.8–151.2 | 71 s
+  every spin exactly 1.7501: 104 of 1800 caught = 5.78% in 9 bands of starting angle (degrees, to the nearest 0.1): 24.2–25.5, 37.8–38.7, 48.6–49.3, 59.2–60.0, 72.6–74.0, 104.1–105.7, 121.4–122.5, 136.3–137.4, 153.4–154.9 | 68 s
+  every spin exactly 1.76: 148 of 1800 caught = 8.22% in 11 bands of starting angle (degrees, to the nearest 0.1): 7.5–8.9, 21.8–22.7, 36.5–37.9, 56.0–57.1, 69.0–69.9, 84.5–86.7, 100.7–103.1, 120.0–121.0, 133.0–133.9, 145.5–146.5, 160.9–162.5 | 70 s
+
+V. No sampling noise: the share caught at 3:2 from the orbit-averaged equation (averaged.mjs, which shares nothing with model.js), against tide strength
+  linear, planets started at 1.75; slow-tide limit 7.731%: kappa=0.00004: 6.205% (1.527 short) | kappa=0.00002: 6.867% (0.864 short) | kappa=0.00001: 7.247% (0.484 short) | kappa=0.000005: 7.463% (0.269 short) | kappa=0.0000025: 7.584% (0.148 short) | kappa=0.00000125: 7.652% (0.079 short) | kappa=6.25e-7: 7.688% (0.043 short)
+  constant-Q, planets started at 1.75; slow-tide limit 18.410%: kappa=0.00001: 16.446% (1.964 short) | kappa=0.000005: 17.341% (1.069 short) | kappa=0.0000025: 17.845% (0.565 short) | kappa=0.00000125: 18.113% (0.297 short) | kappa=6.25e-7: 18.251% (0.159 short)
+  constant-Q, planets started at 1.54, below the corner in that torque at 1.552: kappa=0.00001: 16.612% (1.798 short) | kappa=0.000005: 17.391% (1.019 short) | kappa=0.0000025: 17.850% (0.560 short) | kappa=0.00000125: 18.111% (0.299 short) | kappa=6.25e-7: 18.247% (0.163 short)
+
+W. Planets whose spin swings about a steady average, which the test for a spin at rest cannot pass: what they do, and what the last-resort test makes of them
+  Mercury preset, most egg-shaped, tide 2.0e-4 (seed 1, as the page runs it): n=400 seed=1 steps/orbit=32 eta=0.085 | 3:2 122 = 30.50% [26.19%, 35.18%] | free 278 = 69.50% [64.82%, 73.81%] | formula: 3:2 33.48%, free 66.52% | free ends 1.2555–1.2559, balance point 1.2568 | 272 of the free passed only the last-resort test for a steady average spin, at 1.2555–1.2555 | 0.51M steps/run, 3 s
+  those 272, followed with the stepper alone to orbit 40,960 (their runs gave up at orbit 22973): every mean spin over 2048 orbits from orbit 12,288 on is 1.25550–1.25555; the spin over single orbits 20,000 to 21,000 is 1.2434–1.2637; 5:4 is 1.25 and the balance point 1.2568
+  the 6 that passed the test for a spin at rest did so at orbit 4928–4992, at 1.2558–1.2559
+  section I's constant-Q corner (seed 902): the 7 planets that pass only the last-resort test. Range of the angle θ − 3.25 M at closest approach, with the stepper alone:
+    run 16 (started at 3.2548): 0.022 of a turn over orbits 2,000 to 92554, 0.022 over 2,000 to 12,000, 0.022 over the last 10,000; 2048-orbit means 3.25000–3.25000
+    run 30 (started at 3.2550): 0.058 of a turn over orbits 2,000 to 92554, 0.058 over 2,000 to 12,000, 0.058 over the last 10,000; 2048-orbit means 3.24998–3.25002
+    run 113 (started at 3.2533): 0.054 of a turn over orbits 2,000 to 92554, 0.054 over 2,000 to 12,000, 0.054 over the last 10,000; 2048-orbit means 3.24999–3.25001
+    run 116 (started at 3.2467): 0.057 of a turn over orbits 2,000 to 92554, 0.057 over 2,000 to 12,000, 0.057 over the last 10,000; 2048-orbit means 3.24997–3.25003
+    run 177 (started at 3.2555): 0.046 of a turn over orbits 2,000 to 92554, 0.046 over 2,000 to 12,000, 0.046 over the last 10,000; 2048-orbit means 3.24998–3.25002
+    run 229 (started at 3.2537): 0.043 of a turn over orbits 2,000 to 92554, 0.043 over 2,000 to 12,000, 0.043 over the last 10,000; 2048-orbit means 3.24998–3.25002
+    run 297 (started at 3.2546): 0.037 of a turn over orbits 2,000 to 92554, 0.037 over 2,000 to 12,000, 0.037 over the last 10,000; 2048-orbit means 3.24999–3.25001
+  the star's fastest angular speed at e = 0.4 is 2.546 turns per orbit: above that spin the constant-Q torque is the same whatever the spin
+  the pocket, e = 0.206, linear, from 1.75, seed 7002: planets of 48 passing only the last-resort test (undecided before it existed) / still undecided, by shape (rows) and tide strength (columns: 3.2e-5, 5.6e-5, 1.0e-4, 1.8e-4, 3.2e-4, 5.6e-4)
+    (B-A)/C = 0.002: 0/0, 0/0, 0/0, 0/0, 0/0, 0/0
+    (B-A)/C = 0.00225: 0/0, 0/0, 0/0, 0/0, 0/0, 0/0
+    (B-A)/C = 0.0025: 0/0, 0/0, 0/0, 10/0, 0/0, 0/0
+    (B-A)/C = 0.00275: 13/0, 0/0, 35/0, 0/0, 0/0, 0/0
+    (B-A)/C = 0.003: 23/0, 0/0, 0/0, 35/0, 29/0, 0/0
+  scan: e in 0, 0.05, 0.1, 0.15, 0.206, 0.25, 0.3, 0.35, 0.4; (B-A)/C in 1.00e-5, 3.16e-5, 1.00e-4, 3.16e-4, 1.00e-3, 1.58e-3, 2.51e-3, 3.00e-3; both laws; from 0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25; seed 7001. "last resort" = counted as free only by the last-resort test, so undecided before it existed
+  kappa=1.00e-6: 1008 settings x 3 planets = 3024 runs: locked 1105, free settled 1024, free extrapolated 892, free by the last resort 3, undecided 0 | 828 s
+    e=0.3 (B-A)/C=1.58e-3 constant-Q from 2.25: last resort 1 of 3 at 2.2500–2.2500, undecided 0
+    e=0.3 (B-A)/C=3.00e-3 constant-Q from 2.25: last resort 1 of 3 at 2.2500–2.2500, undecided 0
+    e=0.4 (B-A)/C=1.58e-3 constant-Q from 2.75: last resort 1 of 3 at 2.7500–2.7500, undecided 0
+  kappa=1.00e-5: 1008 settings x 12 planets = 12096 runs: locked 4647, free settled 3704, free extrapolated 3734, free by the last resort 11, undecided 0 | 303 s
+    e=0.1 (B-A)/C=2.51e-3 constant-Q from 1.25: last resort 1 of 12 at 1.2500–1.2500, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 constant-Q from 1.75: last resort 1 of 12 at 1.7500–1.7500, undecided 0
+    e=0.25 (B-A)/C=2.51e-3 constant-Q from 1.75: last resort 1 of 12 at 1.7500–1.7500, undecided 0
+    e=0.25 (B-A)/C=3.00e-3 constant-Q from 1.75: last resort 4 of 12 at 1.7500–1.7500, undecided 0
+    e=0.35 (B-A)/C=2.51e-3 constant-Q from 2.25: last resort 1 of 12 at 2.2500–2.2500, undecided 0
+    e=0.35 (B-A)/C=3.00e-3 constant-Q from 2.25: last resort 3 of 12 at 2.2500–2.2500, undecided 0
+  kappa=3.16e-5: 1008 settings x 12 planets = 12096 runs: locked 4607, free settled 3631, free extrapolated 3821, free by the last resort 37, undecided 0 | 105 s
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.25: last resort 4 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.75: last resort 7 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.25: last resort 9 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.75: last resort 8 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 3.25: last resort 9 of 12 at 1.2555–1.2555, undecided 0
+  kappa=1.00e-4: 1008 settings x 12 planets = 12096 runs: locked 4566, free settled 3556, free extrapolated 3968, free by the last resort 6, undecided 0 | 40 s
+    e=0.206 (B-A)/C=2.51e-3 linear from 0.75: last resort 1 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=2.51e-3 linear from 1.25: last resort 5 of 12 at 1.2563–1.2563, undecided 0
+  kappa=2.00e-4: 1008 settings x 12 planets = 12096 runs: locked 4466, free settled 3688, free extrapolated 3897, free by the last resort 45, undecided 0 | 27 s
+    e=0.206 (B-A)/C=2.51e-3 linear from 1.25: last resort 5 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=2.51e-3 linear from 1.75: last resort 2 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=2.51e-3 linear from 2.25: last resort 1 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=2.51e-3 linear from 2.75: last resort 2 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=2.51e-3 linear from 3.25: last resort 2 of 12 at 1.2563–1.2563, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.25: last resort 3 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.75: last resort 7 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.25: last resort 7 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.75: last resort 7 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 3.25: last resort 9 of 12 at 1.2555–1.2555, undecided 0
+  kappa=3.16e-4: 1008 settings x 12 planets = 12096 runs: locked 4390, free settled 3989, free extrapolated 3689, free by the last resort 28, undecided 0 | 24 s
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.25: last resort 2 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 1.75: last resort 6 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.25: last resort 5 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 2.75: last resort 8 of 12 at 1.2555–1.2555, undecided 0
+    e=0.206 (B-A)/C=3.00e-3 linear from 3.25: last resort 7 of 12 at 1.2555–1.2555, undecided 0
+  kappa=1.00e-3: 1008 settings x 12 planets = 12096 runs: locked 4114, free settled 4526, free extrapolated 3456, free by the last resort 0, undecided 0 | 21 s
+  scan total: 7056 settings, 75600 runs: 130 counted as free only by the last-resort test, 0 undecided
+
+X. Section R again away from the opening settings, linear law: 300 planets (seed 1801) at the default step and 4 times finer
+  opening settings (kappa=1e-5, from 1.75), as section R: 32 against 128 steps per orbit: same ending for 300 of 300; held by a resonance 18 and 18, the same planet held at the same resonance in both 18; longest run followed 13920 orbits | 8 s
+  a quarter of the opening tide (kappa=2.5e-6, from 1.75): 32 against 128 steps per orbit: same ending for 296 of 300; held by a resonance 24 and 26, the same planet held at the same resonance in both 23; longest run followed 53882 orbits | 33 s
+  preset "Mercury from a faster spin" (kappa=2.5e-6, from 2.25): 32 against 128 steps per orbit: same ending for 243 of 300; held by a resonance 27 and 34, the same planet held at the same resonance in both 2; longest run followed 84539 orbits | 52 s
+  preset "Mercury from a slow spin" (kappa=1e-5, from 0.25): 32 against 128 steps per orbit: same ending for 262 of 300; held by a resonance 19 and 23, the same planet held at the same resonance in both 2; longest run followed 102544 orbits | 56 s
+  preset "more stretched orbit" (e=0.28): 48 against 192 steps per orbit: same ending for 300 of 300; held by a resonance 220 and 220, the same planet held at the same resonance in both 220; longest run followed 56960 orbits | 27 s
+  preset "nearly round orbit" (e=0.02): 32 against 128 steps per orbit: same ending for 299 of 300; held by a resonance 300 and 300, the same planet held at the same resonance in both 299; longest run followed 69783 orbits | 40 s

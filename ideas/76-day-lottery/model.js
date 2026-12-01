@@ -23,6 +23,17 @@
  *     constant-Q ("constant phase lag", MacDonald): tide = −κ r⁻⁶ sign(w − df/dM)
  *
  * with df/dM = √(1 − e²) / r², the star's instantaneous angular speed across the planet's sky.
+ * Both laws carry the factor r⁻⁶, so both are strongest at closest approach. They differ in
+ * whether the torque also grows with how fast the star crosses the sky (linear) or depends only
+ * on which way it crosses (constant-Q).
+ *
+ * WHAT DIFFERS BETWEEN THE PLANETS OF ONE RUN OF MANY. Two seeded numbers, not one: the starting
+ * angle of the long axis (uniform over the whole turn) and the starting spin, uniform within
+ * ± jitter/2 of the chosen value (DEFAULTS.jitter = 0.02, so ± 0.01 turns per orbit, under 1 %).
+ * The spread in spin is there on purpose. With every planet at exactly the same spin the Mercurys
+ * that are caught fill nine bands of starting angle, and the share caught depends on the exact
+ * spin (README, sections Q and U); the slow-tide formula describes planets whose phase on arrival
+ * at a resonance is evenly spread, which the spread in spin provides. { jitter: 0 } switches it off.
  *
  * THE INTEGRATOR. Time-symmetric splitting, N equal steps of h = 2π/N per orbit:
  *     half drift (θ += w h/2) · half tide · kick · half tide · half drift
@@ -324,6 +335,22 @@
     return 0.5 * (lo + hi);
   }
 
+  /**
+   * Can a resonance hold a planet at all against this tide? A planet held at p turns steadily at
+   * p on average, so the star's pull on its shape must cancel the orbit-averaged tidal torque
+   * there: (3/2) α |H(p, e)| sin 2γ = κ |T(p)|. The left side is at most (3/2) α |H|. Returns
+   * the ratio κ |T(p)| / ((3/2) α |H|): above 1 the orbit-averaged equation has no resting
+   * point at p, so no lock is to be expected (and none was found: review.test.mjs); well below
+   * 1 is what the slow-tide theory assumes. Infinity if the resonance does not exist at this
+   * eccentricity.
+   */
+  function gripRatio(p, e, alpha, kappa, law) {
+    const grip = 1.5 * alpha * Math.abs(hansen(p, e));
+    const need = kappa * Math.abs(meanTorque(p, e, law === CONSTQ ? CONSTQ : LINEAR));
+    if (!(grip > 0)) return need > 0 ? Infinity : 0;
+    return need / grip;
+  }
+
   // ------------------------------------------------- parameters
 
   const LIMITS = {
@@ -332,6 +359,7 @@
     kappa: [1e-6, 1e-3],
     x0: [0.25, 3.25],
   };
+  // jitter is the full width of the spread in starting spin: each planet starts within ± jitter/2 of x0.
   const DEFAULTS = { e: 0.206, alpha: 1.2e-4, kappa: 1e-5, law: LINEAR, x0: 1.75, jitter: 0.02 };
 
   function clampNum(v, lo, hi, dflt) {
@@ -341,7 +369,15 @@
   }
   /**
    * Steps per orbit: 32 up to e = 0.26, 48 to 0.34, 64 beyond, and twice that for the constant-Q
-   * law, whose torque switches sign inside a step (convergence is tested for both).
+   * law, whose torque switches sign inside a step. What is converged at these steps differs
+   * with the settings (tested; README, "Stepping it" and ensemble sections R and X). Linear, at
+   * the settings the page opens with: the SHARE of planets with each ending and, for all but about
+   * one planet in three hundred, WHICH planets. Linear at the faster-spin and slow-spin presets:
+   * the share only. Constant-Q: the share only. Where only the share is converged, a finer step
+   * catches a different set of planets. Under constant-Q the sign switch leaves an error in the
+   * orbit-averaged torque that is small but adds up, over the whole approach, to more than the
+   * width of the band of arrival phases that is caught; why the two linear presets do the same
+   * is not established.
    */
   function stepsPerOrbit(e, law) {
     const n = e <= 0.26 ? 32 : e <= 0.34 ? 48 : 64;
@@ -436,7 +472,8 @@
         }
       }
     } else if (tab.mode === 2) {
-      // Constant-Q: the torque has a fixed size and the sign of (spin − star's angular speed).
+      // Constant-Q: the torque is κ r⁻⁶ with the sign of (spin − star's angular speed): its size
+      // varies round the orbit but does not depend on how fast the star crosses the sky.
       // Within each half step the star's speed is taken as linear in time between its tabulated
       // values, and the tide is applied for the share of the half step on each side of the
       // crossing. Using only the sign at the midpoint would turn the orbit-averaged torque into
@@ -573,11 +610,39 @@
    *               them (see clearOfResonances). opts.patient switches this shortcut off.
    *               A planet can also come to rest on a weaker, higher-order resonance (5:4, say).
    *               That is reported as free, settled, at that spin.
-   *   undecided — none of this had happened after 16 tidal braking times and 12,000 orbits (the page says so).
+   *               "steady": a last resort, looked at only at the moment the run would otherwise
+   *               give up (so it cannot change a run that ends any other way). The "settled"
+   *               test compares averages over a few libration periods of the nearest
+   *               half-integer, and a spin that keeps swinging about a fixed average for longer
+   *               than that can fail it for as long as the run lasts. The two cases followed in
+   *               the README (sections I and W) were a planet slipping slowly past a weaker
+   *               resonance and one rocking about one with its rocking undamped. So at the end the run
+   *               also compares the mean spin over each of the last four whole blocks of 2,048
+   *               orbits (STEADY_BLOCKS, STEADY_BLOCK). If the largest and smallest differ by
+   *               less than 0.0005 turns per orbit (STEADY_TOL), and the resonant angle of the
+   *               nearest half-integer has not stayed within half a turn for all of those
+   *               orbits (which could be a lock not yet confirmed), the planet is reported as
+   *               free, steady, at the mean over the four blocks. That is a statement about its
+   *               average spin over those 8,192 orbits and nothing more: it does not say
+   *               whether the planet is held by a weaker resonance or slipping past one.
+   *   undecided — none of this had happened after 16 tidal braking times and 12,000 orbits, nor
+   *               in one extension after that. The extension is long enough for 26 more
+   *               evaluations of the "settled" test (EXTENSION_EVALS), up to 40,000 orbits
+   *               (EXTENSION_CAP): for a nearly round planet under a strong tide, twenty
+   *               evaluations of four libration periods each outlast the first allowance, and
+   *               without the extension a planet at rest on the balance point was called
+   *               undecided. "Undecided" means only that these tests could not tell; it is not
+   *               a finding that the spin was still changing. The page says how many there are
+   *               and what their spins were over the last orbit.
    *
    * The criteria look at what the planet does. The theory above supplies time and width scales
    * (how long a libration period is, how wide a resonance is), never where a planet should end.
    */
+  const EXTENSION_EVALS = 26; // the settled test needs 21 evaluations from a standing start
+  const EXTENSION_CAP = 40000; // orbits
+  const STEADY_BLOCK = 2048; // orbits in one block of the last-resort "steady" test
+  const STEADY_BLOCKS = 4; // how many successive block means must agree
+  const STEADY_TOL = 0.0005; // turns per orbit: the most the largest and smallest of them may differ
   function createMonitor(params, seed, opts) {
     const P = sanitize(params);
     const o = opts || {};
@@ -587,13 +652,16 @@
     const keff = P.kappa * tideOmega(P.e);
     const longWin = Math.max(16, Math.min(8192, Math.round(0.02 / (keff * TWO_PI))));
     const tol = 0.002 * keff * TWO_PI * longWin;
-    const maxOrbits = Math.ceil(16 / (keff * TWO_PI)) + 12000;
+    const baseOrbits = Math.ceil(16 / (keff * TWO_PI)) + 12000;
+    const maxOrbits = baseOrbits + EXTENSION_CAP; // no run is followed for longer than this
+    let deadline = baseOrbits; // when to give up; put back once (see below)
+    let extended = false;
     const traceCap = 384;
     const run = {
       params: P, seed: seed >>> 0, th0: th0, w0: w0,
       th: th0, w: w0, orbit: 0, turns: 0, // state at the latest periapsis
       done: false, outcome: null,
-      maxOrbits: maxOrbits, longWin: longWin,
+      maxOrbits: maxOrbits, baseOrbits: baseOrbits, longWin: longWin,
       traceT: [0], traceX: [w0], // orbit count and mean spin over each trace window
       strobe: o.strobe ? [] : null, // θ at each periapsis, wrapped to (−π/2, π/2], if asked for
     };
@@ -628,6 +696,10 @@
     let gFirst = 0;
     let tLast = 0;
     let gLast = 0;
+    // total turns at the latest multiples of STEADY_BLOCK orbits, oldest first. Written here and
+    // read only when the run is out of time, so nothing above depends on it.
+    const marks = new Float64Array(STEADY_BLOCKS + 1);
+    let nmarks = 0;
 
     function finish(kind, p, x, how) {
       run.done = true;
@@ -672,6 +744,11 @@
       const T = run.turns + th / TWO_PI;
       const xk = T - prevTurns; // turns in the orbit just finished
       prevTurns = T;
+      if (n % STEADY_BLOCK === 0) {
+        if (nmarks === STEADY_BLOCKS + 1) marks.copyWithin(0, 1);
+        else nmarks++;
+        marks[nmarks - 1] = T;
+      }
       if (run.strobe) {
         let a = th;
         if (a > HALF_PI) a -= PI;
@@ -806,7 +883,31 @@
           circulated = false;
         }
       }
-      if (n >= maxOrbits) finish('undecided', null, xk, 'timeout');
+      if (n >= deadline) {
+        // Out of time. Once, give the "settled" test the time it needs at this planet's present
+        // candidate resonance; nothing else about the run changes, so every run that ended
+        // before its first allowance ran out ends exactly as it did without the extension.
+        if (!extended) {
+          extended = true;
+          deadline = n + Math.min(EXTENSION_CAP, EXTENSION_EVALS * settleEvery * longWin);
+        } else {
+          // The last resort (see "steady" above): has the mean spin over each of the last four
+          // blocks of 2,048 orbits been the same, without the nearest half-integer's resonant
+          // angle staying bounded through all of them?
+          const full = nmarks === STEADY_BLOCKS + 1; // every run is long enough for this; checked all the same
+          let lo = Infinity;
+          let hi = -Infinity;
+          for (let i = 1; full && i <= STEADY_BLOCKS; i++) {
+            const m = (marks[i] - marks[i - 1]) / STEADY_BLOCK;
+            if (m < lo) lo = m;
+            if (m > hi) hi = m;
+          }
+          const span = STEADY_BLOCKS * STEADY_BLOCK + (n % STEADY_BLOCK); // orbits since the oldest mark
+          const maybeHeld = candOm > 1e-9 && n - candStart >= span;
+          if (full && hi - lo < STEADY_TOL && !maybeHeld) finish('free', null, (marks[STEADY_BLOCKS] - marks[0]) / (STEADY_BLOCKS * STEADY_BLOCK), 'steady');
+          else finish('undecided', null, xk, 'timeout');
+        }
+      }
     };
     /** Mean spin over the latest trace window. */
     run.spinNow = function () {
@@ -977,6 +1078,36 @@
     return h >>> 0;
   }
 
+  /**
+   * How bunched are the endings along the strip of runs sorted by starting angle? Takes the
+   * finished outcomes (each with th0 and key), folds the starting angle to [0, π) — the planet
+   * looks the same turned half round — and counts the unbroken groups of neighbours that ended
+   * held by a resonance (the strip is a ring: 180° is next to 0°).
+   * Returns { n, caught, groups, shuffled }: shuffled is the number of groups to expect if the
+   * same endings were dealt out along the strip at random, caught × (n − caught) / (n − 1).
+   */
+  function stripGroups(outcomes) {
+    const list = [];
+    for (let i = 0; i < outcomes.length; i++) {
+      const o = outcomes[i];
+      if (!o) continue;
+      let a = o.th0;
+      if (a < 0) a += PI;
+      list.push({ a: a, i: i, held: o.kind === 'locked' });
+    }
+    list.sort(function (x, y) { return x.a - y.a || x.i - y.i; });
+    const n = list.length;
+    let caught = 0;
+    let groups = 0;
+    for (let k = 0; k < n; k++) {
+      if (!list[k].held) continue;
+      caught++;
+      if (!list[(k + n - 1) % n].held) groups++;
+    }
+    if (caught === n && n > 0) groups = 1;
+    return { n: n, caught: caught, groups: groups, shuffled: n > 1 ? caught * (n - caught) / (n - 1) : 0 };
+  }
+
   /** Run a whole ensemble to the end (for scripts and tests). */
   function runEnsemble(params, runs, seed, opts) {
     const ens = createEnsemble(params, runs, seed, Object.assign({ keepTraces: false }, opts || {}));
@@ -992,15 +1123,16 @@
 
   return {
     LINEAR: LINEAR, CONSTQ: CONSTQ, LIMITS: LIMITS, DEFAULTS: DEFAULTS, PI: PI, TWO_PI: TWO_PI,
+    STEADY: { block: STEADY_BLOCK, blocks: STEADY_BLOCKS, tol: STEADY_TOL },
     dsin: dsin, dcos: dcos, dexp: dexp, datan: datan, dacos: dacos,
     makeRng: makeRng, mixSeed: mixSeed,
     kepler: kepler, orbitPoint: orbitPoint, makeOrbit: makeOrbit,
     hansen: hansen, libFreq: libFreq, tideOmega: tideOmega, tideN: tideN,
     meanTorque: meanTorque, equilibriumSpin: equilibriumSpin,
-    captureProbability: captureProbability, predict: predict, lockThreshold: lockThreshold,
+    captureProbability: captureProbability, predict: predict, lockThreshold: lockThreshold, gripRatio: gripRatio,
     stepsPerOrbit: stepsPerOrbit, sanitize: sanitize,
     compile: compile, stepRange: stepRange, createSpinner: createSpinner, createMonitor: createMonitor, createRun: createRun, initialState: initialState, pow10: pow10,
-    wilson: wilson, tallyTable: tallyTable, createEnsemble: createEnsemble, runEnsemble: runEnsemble, digestOutcomes: digestOutcomes,
+    wilson: wilson, tallyTable: tallyTable, createEnsemble: createEnsemble, runEnsemble: runEnsemble, digestOutcomes: digestOutcomes, stripGroups: stripGroups,
     resonanceName: resonanceName,
   };
 });

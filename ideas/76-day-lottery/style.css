@@ -131,6 +131,11 @@ figcaption { font: 0.82rem/1.45 ui-sans-serif, system-ui, sans-serif; color: var
 .tally-sub { font-size: 0.8rem; color: var(--muted); }
 .verdict { font-size: 1.05rem; border-left: 3px solid var(--accent); padding-left: 0.8rem; }
 .verdict:empty { display: none; }
+.caveat { font: 0.92rem/1.5 ui-sans-serif, system-ui, sans-serif; color: var(--muted); border-left: 3px solid var(--line); padding-left: 0.8rem; }
+.caveat:empty { display: none; }
+.same-spin { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; margin: 0.2rem 0 0.1rem; color: var(--ink); cursor: pointer; }
+.same-spin input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--accent); }
+#barNote:empty { display: none; }
 
 /* watch */
 .watch-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
