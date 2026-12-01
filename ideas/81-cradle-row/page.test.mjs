@@ -1,5 +1,5 @@
 // Drives the page in headless Chromium (skips itself if Playwright is not installed).
-// Run from the repo root:  node --test ideas/81-cradle-row/page.test.mjs   (about 30 seconds)
+// Run from the repo root:  node --test ideas/81-cradle-row/page.test.mjs   (about 40 seconds)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

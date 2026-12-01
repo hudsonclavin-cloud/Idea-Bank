@@ -1,5 +1,5 @@
 // Tests for the rules, the exact solution and the computer players.
-// Run from the repo root:  node --test ideas/81-cradle-row/cradle.test.mjs   (about 15 seconds)
+// Run from the repo root:  node --test ideas/81-cradle-row/cradle.test.mjs   (about 40 seconds)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
