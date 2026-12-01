@@ -1,5 +1,5 @@
 # Which Letters Can Go
-> Delete a, e, i, o and u from a list of the 6,000 commonest words of eight old books and you save 38.1% of the letters and lose 0.66 of the 9.17 bits it takes to say which word it was; on that list no set of letters, out of all 67,108,864, saves as many and costs fewer (on lists from some other texts, a few sets do). Whether you can read what is left is the other half, and no table settles it.
+> Delete a, e, i, o and u from a list of the 6,000 commonest words of eight old books and you save 38.1% of the letters and lose 0.66 of the 9.17 bits it takes to say which word it was; on that list no set of letters, out of all 67,108,864, saves as many and costs fewer (on lists from some other texts, some sets do). Whether you can read what is left is the other half, and no table settles it.
 
 **Kind:** explorable
 **Run:** open `ideas/82-which-letters-go/index.html` in a browser (classic scripts, so `file://` works; no build, no network). Tap letters to delete them, read the passages, tap a word to see everything it could have been, and press *Search every set of letters* to have your own device look through all 67,108,864 sets for a cheaper one (from a few seconds to about half a minute on a computer, depending on the set; longer on a phone). Optional URL parameters: `?set=aeiou`, `?passage=3`, `?peek=1`. Tests: `node --test ideas/82-which-letters-go/*.test.mjs` from the repo root (Node built-ins; the page test uses Playwright if it is installed and skips itself if not).
@@ -23,7 +23,7 @@ The vowels, by this count (the page recomputes it every time it loads):
 | Words that share their vowel-less shape with another listed word | 71.4% of the running words (so the guess works because it leans on the commonest word of each shape, not because shapes are unique) |
 | The other way round: delete the consonants, keep the vowels | 61.9% of the letters, 4.54 bits of doubt (49.5%), blind guess right 24.4% |
 
-And the headline: **on this list, no set of letters, out of all 2²⁶ = 67,108,864, deletes at least as many characters as the vowels and leaves less doubt.** That is not a sample, and it is a fact about this list: lists built the same way from some other texts do have a few sets that beat the vowels (the table under *Tests*). The page lets you run the search yourself (*Search every set of letters*), for any set you have chosen, and it either says nothing beats your set or shows you the cheapest set that saves as much, with a button to switch to it. The chart shows every whole-percent level's cheapest set (the blue line, a floor no set of letters lies below) and 400 random sets for scale (the grey dots).
+And the headline: **on this list, no set of letters, out of all 2²⁶ = 67,108,864, deletes at least as many characters as the vowels and leaves less doubt.** That is not a sample, and it is a fact about this list: lists built the same way from some other texts do have some sets that beat the vowels (the table under *Tests*). The page lets you run the search yourself (*Search every set of letters*), for any set you have chosen, and it either says nothing beats your set or shows you the cheapest set that saves as much, with a button to switch to it. The chart shows every whole-percent level's cheapest set (the blue line, a floor no set of letters lies below) and 400 random sets for scale (the grey dots).
 
 There is also a place for the felt half to be written down. Under the passage you can rate how easily you could read it as it stands, from 1 (not at all) to 5 (easily); each rating becomes a numbered ring on the chart at that set's price and cost, and once you have five or more the page says how closely your ratings followed the counted doubt (a rank correlation, with a warning that it is rough).
 
@@ -76,7 +76,7 @@ I first included Sara Cone Bryant's *Stories to Tell to Children* (1907) and the
 
 ## Tests
 
-`node --test ideas/82-which-letters-go/*.test.mjs` (about 55 seconds on a 4-core machine; the four test files run side by side and the page test is the shortest):
+`node --test ideas/82-which-letters-go/*.test.mjs` (about 45 seconds on a 4-core machine; the six test files run side by side, and the longest are `commonest-mid`, `contrasts` and `headline`, each of which searches all 2²⁶ sets):
 
 - **Data.** The list parses, is sorted and has no duplicates; its header agrees with it; bundled data is under 150 KB.
 - **Two scorers.** The fast hashed scorer and the plain string scorer agree on 300 random sets (to 10⁻⁹ in bits). The two extremes are right: deleting nothing loses 0 bits and a blind guess is always right; deleting everything leaves all 9.17 bits and a guess of *the*.
