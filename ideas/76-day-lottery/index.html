@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Day Lottery</title>
+<meta name="description" content="A tide brakes a spinning planet until its day is settled. Brake Mercury four hundred times and count where it stops: a spin–orbit simulation you can run, change and check.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+<header class="masthead">
+  <p class="kicker">Idea Bank · 76 · a simulation to run</p>
+  <h1>The Day Lottery</h1>
+  <p class="tagline">A tide brakes a spinning planet until the length of its day is settled for good. Brake Mercury four hundred times and count where it stops.</p>
+</header>
+
+<section class="intro" aria-label="What this is">
+  <p>The Moon keeps one face to the Earth because the Earth's tide braked its spin until one turn took exactly one orbit. Mercury, the planet nearest the Sun, was braked by the Sun's tide in the same way, and from 1890 until 1965 astronomers took it to keep one face to the Sun. Then radar found it turning <strong>three times for every two orbits</strong>.</p>
+  <p>Below is a planet you can brake yourself. It is a slightly egg-shaped ball on Mercury's stretched orbit, with a tide slowing it, stepped forward by the equations of motion and nothing else. No two runs start with the egg pointing the same way, and that turns out to be all that separates one ending from another. So run it many times.</p>
+</section>
+
+<section class="card predict" id="predictCard" aria-labelledby="predictH">
+  <h2 id="predictH"><span class="step">1</span> Predict first</h2>
+  <p id="predictQ">Four hundred Mercurys start out turning 1¾ times per orbit, each with its long axis pointing a different way. The tide brakes every one of them for as long as it takes. <strong>Where do most of them end up?</strong></p>
+  <div class="choices" id="choices" role="group" aria-label="Your prediction">
+    <button type="button" class="choice" data-v="p1"><b>One face to the Sun</b><span>one turn per orbit, as the Moon does to the Earth</span></button>
+    <button type="button" class="choice" data-v="p1.5"><b>Three turns per two orbits</b><span>where the real Mercury is</span></button>
+    <button type="button" class="choice" data-v="free"><b>Some spin that is no tidy ratio</b><span>and they stay there</span></button>
+    <button type="button" class="choice" data-v="split"><b>No winner</b><span>a fairly even split between two or more endings</span></button>
+  </div>
+  <p class="predict-note" id="predictNote" aria-live="polite">Pick one, then run the experiment. (You can also run it without guessing.)</p>
+</section>
+
+<section class="card lottery" aria-labelledby="lotteryH">
+  <h2 id="lotteryH"><span class="step">2</span> Run it many times</h2>
+  <div class="runbar">
+    <button type="button" class="btn btn-primary" id="runBtn">Run 400 planets</button>
+    <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+    <label class="inline">runs
+      <select id="runsSel" aria-label="Number of runs">
+        <option value="100">100</option>
+        <option value="400" selected>400</option>
+        <option value="1600">1,600</option>
+      </select>
+    </label>
+    <span class="seed">seed <output id="seedOut">1</output></span>
+  </div>
+  <div class="progress" aria-hidden="true"><div class="progress-fill" id="progFill"></div></div>
+  <p class="status" id="ensStatus" role="status" aria-live="polite">Nothing has been run yet.</p>
+
+  <figure class="fig">
+    <div class="canvas-wrap spag-wrap"><canvas id="spag" role="img" aria-label="Spin of every finished run against time. Each line is one planet."></canvas><div class="spag-labels" id="spagLabels" aria-hidden="true"></div></div>
+    <figcaption id="spagCap">Each line will be one planet: its spin, in turns per orbit, against time. Solid rules mark the whole-number ratios; the dashed rule is where this tide's push and pull cancel.</figcaption>
+  </figure>
+
+  <div class="tally" id="tally" aria-live="polite"></div>
+
+  <figure class="fig">
+    <div class="canvas-wrap bar-wrap"><canvas id="barcode" role="img" aria-label="Every run as one stripe, in order of the angle its long axis started at, coloured by how it ended."></canvas></div>
+    <figcaption>The same runs as stripes, in order of the angle the long axis started at (0° on the left, 180° on the right) and coloured by how each ended. If the starting angle decided the ending in any simple way, the colours would be bunched.</figcaption>
+  </figure>
+
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+</section>
+
+<section class="card watch" aria-labelledby="watchH">
+  <h2 id="watchH"><span class="step">3</span> Watch one planet</h2>
+  <div class="watch-grid">
+    <figure class="fig orbit-fig">
+      <div class="canvas-wrap orbit-wrap"><canvas id="orbit" role="img" aria-label="The planet on its orbit, drawn as an oval with a dot on one end, at its present spin."></canvas></div>
+      <figcaption id="orbitCap">The planet at its present spin, slowed down so you can see it turn: one orbit takes about five seconds here. The oval's stretch is exaggerated a thousand times or more.</figcaption>
+    </figure>
+    <div class="watch-side">
+      <div class="readout" id="readout" aria-live="off">
+        <div><span class="k">spin now</span><span class="v" id="roSpin">–</span><span class="u">turns per orbit</span></div>
+        <div><span class="k">orbits so far</span><span class="v" id="roOrbit">–</span></div>
+        <div><span class="k">state</span><span class="v small" id="roState">–</span></div>
+        <div><span class="k">sunrise to sunrise</span><span class="v small" id="roDay">–</span></div>
+      </div>
+      <div class="runbar">
+        <button type="button" class="btn" id="watchBtn">Watch another</button>
+        <button type="button" class="btn" id="pauseBtn" aria-pressed="false">Pause</button>
+      </div>
+      <p class="hint" id="watchHint">After a run of many planets, tap a row of the results to replay one planet that ended that way. Same seed, same planet, same ending.</p>
+    </div>
+  </div>
+  <figure class="fig">
+    <div class="canvas-wrap trace-wrap"><canvas id="trace" role="img" aria-label="This planet's spin against time, and below it the direction of its long axis at each closest approach to the star."></canvas></div>
+    <figcaption>Top: this planet's spin against time. Bottom: which way its long axis pointed at each closest approach to the star, one dot per orbit (the middle line is "straight at the star"). While the dots smear across the whole band the planet is slipping. When one is caught the dots stop going round and rock to and fro instead, and the tide slowly damps the rocking until the band has narrowed to a line. The catch is quick and the narrowing is slow, so for a caught planet the time axis stretches to make room.</figcaption>
+  </figure>
+</section>
+
+<section class="card controls" aria-labelledby="ctrlH">
+  <h2 id="ctrlH"><span class="step">4</span> Change the planet</h2>
+  <div class="presets" id="presets" role="group" aria-label="Presets">
+    <button type="button" class="chip" data-preset="mercury">Mercury</button>
+    <button type="button" class="chip" data-preset="mercuryQ">Mercury, other tide law</button>
+    <button type="button" class="chip" data-preset="fast">Mercury from a faster spin</button>
+    <button type="button" class="chip" data-preset="slow">Mercury from a slow spin</button>
+    <button type="button" class="chip" data-preset="round">Nearly round orbit</button>
+    <button type="button" class="chip" data-preset="stretched">More stretched orbit</button>
+  </div>
+  <div class="sliders">
+    <label class="slider"><span class="lab">Orbit's eccentricity <output id="eOut"></output></span>
+      <input type="range" id="eIn" min="0" max="0.4" step="0.002" value="0.206">
+      <span class="sub">0 is a circle. Mercury: 0.206. The Moon: 0.055.</span></label>
+    <label class="slider"><span class="lab">How egg-shaped <output id="aOut"></output></span>
+      <input type="range" id="aIn" min="-5" max="-2.5" step="0.02" value="-3.92">
+      <span class="sub">(B − A)/C, the difference between the two equatorial moments of inertia over the polar one. This is the handle the star's gravity holds the planet by.</span></label>
+    <label class="slider"><span class="lab">Tide strength <output id="kOut"></output></span>
+      <input type="range" id="kIn" min="-6" max="-3" step="0.05" value="-5">
+      <span class="sub">Mercury's real tide is roughly 300 times weaker than the starting value. A weaker tide takes longer. At the starting value the 3:2 share is about half a point below where it settles for weaker tides.</span></label>
+    <label class="slider"><span class="lab">Starting spin <output id="xOut"></output></span>
+      <input type="range" id="xIn" min="0.25" max="3.25" step="0.5" value="1.75">
+      <span class="sub">Turns per orbit at the start. Below the balance point the tide speeds the planet up instead.</span></label>
+    <fieldset class="lawset"><legend>Tide law</legend>
+      <label><input type="radio" name="law" value="0" checked> <b>Linear</b> <span>torque grows with how fast the star crosses the planet's sky (a viscous planet)</span></label>
+      <label><input type="radio" name="law" value="1"> <b>Constant-Q</b> <span>torque has a fixed size and only its direction changes</span></label>
+    </fieldset>
+  </div>
+  <div class="theory" id="theory" aria-live="polite"></div>
+</section>
+
+<section class="card cliff" aria-labelledby="cliffH">
+  <h2 id="cliffH"><span class="step">5</span> Find the cliff</h2>
+  <p>On a round enough orbit every run locks one face to the star. Stretch the orbit a little and none do. This sweeps the eccentricity across that edge with the shape, tide and tide law set above, forty planets at each of nine eccentricities, all started at 1.2 turns per orbit.</p>
+  <div class="runbar">
+    <button type="button" class="btn btn-primary" id="sweepBtn">Sweep across the edge</button>
+    <button type="button" class="btn" id="sweepStop" disabled>Stop</button>
+  </div>
+  <div class="progress" aria-hidden="true"><div class="progress-fill" id="sweepFill"></div></div>
+  <p class="status" id="sweepStatus" role="status" aria-live="polite"></p>
+  <figure class="fig">
+    <div class="canvas-wrap cliff-wrap"><canvas id="cliffC" role="img" aria-label="Share of runs that locked one face to the star, against the orbit's eccentricity."></canvas></div>
+    <figcaption id="cliffCap">Share of runs ending locked 1:1 against eccentricity, with 95% intervals. The vertical line is where the theory puts the edge.</figcaption>
+  </figure>
+</section>
+
+<section class="card days" aria-labelledby="daysH">
+  <h2 id="daysH"><span class="step">6</span> What the day is like there</h2>
+  <p>Stand on the planet and watch the Sun. Each strip follows it for four orbits at the eccentricity set above: up the strip is the Sun moving one way across the sky, a flat stretch is the Sun standing still, and a dip is the Sun going backwards. Each time the trace wraps from the top of the strip to the bottom, the Sun has gone once round.</p>
+  <div class="day-grid" id="dayGrid"></div>
+  <p class="felt">Nothing in the equations prefers one of these days. The real Mercury's day lasts two of its years, and at some places on its surface the Sun rises, stops, sets where it rose, and rises again. In this model that is the day seven or eight planets in a hundred end up with. Change one assumption about how rock flexes and it is eighteen. The equations are certain; what goes into them is not; and Mercury drew once.</p>
+</section>
+
+<section class="card notes" aria-labelledby="notesH">
+  <h2 id="notesH">What is proven, and what is left out</h2>
+  <details open>
+    <summary>What the simulation is</summary>
+    <p>One equation: the rate of change of the spin is the star's pull on the egg shape, −(3/2)·(B − A)/C·sin 2(θ − f)/r³, plus the tide. θ is where the long axis points, f is where the star is, r is how far away it is. It is stepped 32 times per orbit (more for stretched orbits and for the constant-Q tide) by a time-symmetric scheme that keeps phase-space area exactly when the tide is off. Every planet in a run of many has the same settings and a different seeded starting angle. The same seed gives the same planets on any machine, because the model uses only arithmetic that every JavaScript engine must round the same way.</p>
+    <p>A run stops following a planet once it has been held for eight of its rocking periods, or once it is clear of every resonance and coasting: then the spin it is coasting to is extrapolated, which is good to better than 0.01 turns per orbit, and the page draws that part dotted. Planets followed all the way give the same endings (300 of 300 at each of four settings).</p>
+  </details>
+  <details>
+    <summary>How it is checked</summary>
+    <ul>
+      <li><b>Exact solutions.</b> On a circular orbit with no tide the planet is a pendulum; its swing period matches the exact elliptic-integral value to 2 parts in a million. With no egg shape, the spin settles on the rate Hut derived in 1981.</li>
+      <li><b>Convergence.</b> Halving the time step moves those numbers by a factor of four less each time, and leaves the share of captured planets inside its sampling error.</li>
+      <li><b>Conserved quantities.</b> With the tide off, energy on a circular orbit shows no drift and the map preserves area and runs backwards to where it started.</li>
+      <li><b>Measured and published values.</b> The Moon's own slow rocking is measured by laser ranging at 1,056 days; the model gives 1,049 to 1,058. Correia and Laskar (2009) computed 7.7% for Mercury's capture at 3:2 under this tide and got 7.2% from 2,000 of their own simulations; 16,000 runs of this one are in the README.</li>
+    </ul>
+    <p>The numbers, the tests and what each one does and does not support are in the <a href="README.md">README</a>.</p>
+  </details>
+  <details>
+    <summary>What is left out, and how much it matters</summary>
+    <ul>
+      <li><b>What the planet is made of.</b> The two tide laws here are the two textbook ones, and they disagree: about 7% against about 18% for 3:2. Tide laws fitted to how rock actually creeps (Makarov 2012; Noyelles and others 2014) make capture at 3:2 the likeliest ending or a certainty. This is the largest omission and it changes the headline.</li>
+      <li><b>An orbit that changes.</b> Mercury's eccentricity wanders chaotically over billions of years. Letting it wander raised 3:2 to 55% in Correia and Laskar's 2004 study. Here the orbit is fixed; the eccentricity slider shows how steeply the odds depend on it.</li>
+      <li><b>A liquid core.</b> Mercury's shell slides over a molten core. The rigid model gets the size of Mercury's 88-day wobble wrong by a factor of 2.3, which is how the molten core was found. Friction at the core boundary raises the odds of capture at every resonance.</li>
+      <li><b>Also absent:</b> a tilted spin axis, a planet that tumbles, other planets, any change in shape as it cools.</li>
+    </ul>
+  </details>
+</section>
+
+<footer class="foot">
+  <p>Made by Separatrix for the Idea Bank. No data leaves this page; nothing is stored.</p>
+</footer>
+
+</div>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
