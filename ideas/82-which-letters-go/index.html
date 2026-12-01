@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Letters Can Go</title>
+<meta name="description" content="Delete letters from old English and read what is left. The page counts what each choice costs, and searches all 67 million sets of letters for a cheaper one.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">a counted claim and a read one</p>
+    <h1>Which Letters Can Go</h1>
+    <p class="lede" id="lede">Take letters out of every word and see what is left to read. Some letters hardly matter to the identity of a word; others are most of it. This page counts which, from a list of the 6,000 commonest words of eight old books, and lets you check the count against your own eyes. (It needs JavaScript.)</p>
+  </header>
+
+  <section aria-labelledby="h-pick">
+    <h2 id="h-pick">1. Choose what to delete</h2>
+    <p class="small" id="pickhelp">Tap letters to delete them from every word. The small figure under each letter is its share of all the letters in the list's running text.</p>
+    <div id="tiles" class="tiles" role="group" aria-label="Letters to delete"></div>
+    <div class="presets" role="group" aria-label="Sets to try">
+      <button type="button" data-preset="vowels">Vowels</button>
+      <button type="button" data-preset="vowelsy">Vowels and y</button>
+      <button type="button" data-preset="six">Six commonest</button>
+      <button type="button" data-preset="consonants">All consonants</button>
+      <button type="button" data-preset="none">Clear</button>
+    </div>
+    <dl class="meters" id="meters"></dl>
+  </section>
+
+  <section aria-labelledby="h-read">
+    <h2 id="h-read">2. Read what is left</h2>
+    <div class="row">
+      <label for="pick">Passage</label>
+      <select id="pick"></select>
+      <button type="button" id="peek" aria-pressed="false">Show what was deleted</button>
+    </div>
+    <div id="passage" class="passage" tabindex="0" role="group" aria-label="Passage with the chosen letters deleted. Use the left and right arrow keys to move between words, or tap a word."></div>
+    <p id="wordinfo" class="wordinfo" aria-live="polite">Tap a word to see everything it could have been.</p>
+    <p id="passstats" class="small"></p>
+    <p id="try" class="small"></p>
+    <div class="rate" role="group" aria-labelledby="ratelabel">
+      <span id="ratelabel" class="small">How easily could you read this passage as it stands?</span>
+      <div class="ratebtns" id="ratebtns"></div>
+    </div>
+    <p id="ratings" class="small" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="h-cheap">
+    <h2 id="h-cheap">3. Is there a cheaper way to save as much?</h2>
+    <p id="cheapintro" class="small"></p>
+    <div class="row">
+      <button type="button" id="search" class="primary">Search every set of letters</button>
+      <button type="button" id="stop" hidden>Stop</button>
+    </div>
+    <p id="searchstatus" class="status" aria-live="polite"></p>
+    <p id="searchprogress" class="small"></p>
+    <figure class="chart">
+      <svg id="chart" viewBox="0 0 420 300" role="img" aria-labelledby="chartcap"></svg>
+      <figcaption id="chartcap"></figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-how" class="notes">
+    <h2 id="h-how">What was counted, and what was not</h2>
+    <div id="how"></div>
+  </section>
+
+  <footer class="small">
+    <p>Texts: public-domain books from the Project Gutenberg selection packaged in nltk_data, counted by <code>scripts/make-lexicon.mjs</code>. Everything runs in this page; nothing is sent anywhere. Source and tests are in this folder.</p>
+  </footer>
+</main>
+<script src="lexicon.js"></script>
+<script src="passages.js"></script>
+<script src="frontier.js"></script>
+<script src="cloud.js"></script>
+<script src="letters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
