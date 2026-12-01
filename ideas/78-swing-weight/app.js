@@ -34,7 +34,7 @@
       var cb = el('input', { type: 'checkbox', value: b.id });
       cb.checked = state.ids.indexOf(b.id) >= 0;
       var sw = el('span', { class: 'sw' }); sw.style.background = color(i);
-      var t = el('span', null, b.name + '<small>C/MR&sup2; ' + b.k + (b.sigma ? ' &plusmn; ' + b.sigma : '') + '</small>');
+      var t = el('span', null, b.name + '<small>C/MR&sup2; ' + b.k + (b.sigma ? ' &plusmn; ' + b.sigma + (b.sigmaAssumed ? ' (my placeholder)' : '') : '') + '</small>');
       lab.appendChild(cb); lab.appendChild(sw); lab.appendChild(t);
       cb.addEventListener('change', onBodies);
       box.appendChild(lab);
@@ -70,9 +70,9 @@
   function rebuild() {
     var msg = $('#set-msg');
     var ids = state.ids.slice();
-    if (ids.length < 2) { msg.textContent = 'Pick at least two worlds to compare.'; return; }
+    if (ids.length < 2) { clearKit(); msg.textContent = 'Pick at least two worlds to compare.'; return; }
     var kit = S.kitParts(ids, { D: state.D, d: state.d, slit: state.slit });
-    if (kit.error) { msg.textContent = kit.error + '. Try a different size or knife height.'; return; }
+    if (kit.error) { clearKit(); msg.textContent = kit.error + '. Try a different size or knife height.'; return; }
     msg.textContent = '';
     state.kit = kit;
     state.ens = null;
@@ -81,6 +81,19 @@
     kit.wheels.forEach(function (w) { var o = el('option', { value: w.body.id }, w.body.name); if (w.body.id === state.which) o.selected = true; wsel.appendChild(o); });
     simulate();
     drawAll();
+  }
+
+  /* No set to show (fewer than two worlds, or none reachable): empty everything that was drawn for the last set, so the page never
+     offers downloads, tables or a swing that no longer match the checkboxes. */
+  function clearKit() {
+    state.kit = null; state.sims = null; state.ens = null; state.playing = false;
+    $('#go').textContent = 'Release';
+    ['#pace', '#checks', '#downloads', '#ens', '#sections'].forEach(function (s) { $(s).innerHTML = ''; });
+    $('#which').innerHTML = '';
+    ['#swing', '#traces', '#lead', '#mesh'].forEach(function (s) {
+      var c = $(s), g = c.getContext && c.getContext('2d');
+      if (g) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); }
+    });
   }
 
   function periodOf(w) { return S.periodRocker(w.k * w.p.R * w.p.R, w.d, S.EDGE_RADIUS); }
@@ -300,10 +313,10 @@
     var left = pts.slice().reverse().map(function (q) { return [X(-q[0]), Y(q[1])]; });
     var poly = right.concat(left).map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
     var sTop = p.slotTop / 2, sBot = p.slotBot / 2, s = sBot, sMid = sTop + (sBot - sTop) * Math.max(0, Math.min(1, p.ceilY / p.slotH));   // half width of the slot where the section cuts it (y = 0)
-    var side = '<svg viewBox="0 0 ' + W + ' ' + hgt.toFixed(0) + '" role="img" aria-label="Side section of the wheel through its centre">' +
+    var side = '<figure><svg viewBox="0 0 ' + W + ' ' + (hgt - 30).toFixed(0) + '" role="img" aria-label="Side section of the wheel through its centre">' +
       '<polygon points="' + poly + '" fill="' + css('--accent') + '" fill-opacity="0.35" stroke="' + css('--accent') + '" stroke-width="1.5"/>' +
-      '<rect x="' + X(-sMid).toFixed(1) + '" y="' + Y(Tc).toFixed(1) + '" width="' + (2 * sMid * sc).toFixed(1) + '" height="' + (Tc * sc).toFixed(1) + '" fill="' + css('--card') + '" stroke="' + css('--fg') + '" stroke-width="1"/>' +
-      '<text x="' + pad + '" y="' + (hgt - 18) + '" font-size="11" fill="' + css('--muted') + '">side section through the centre: ' + fmt(Tc, 1) + ' mm thick at the hub,</text><text x="' + pad + '" y="' + (hgt - 5) + '" font-size="11" fill="' + css('--muted') + '">' + fmt(p.te, 1) + ' mm at the rim, ' + fmt(2 * R, 0) + ' mm across; the white block is the slot, cut through its middle</text></svg>';
+      '<rect x="' + X(-sMid).toFixed(1) + '" y="' + Y(Tc).toFixed(1) + '" width="' + (2 * sMid * sc).toFixed(1) + '" height="' + (Tc * sc).toFixed(1) + '" fill="' + css('--card') + '" stroke="' + css('--fg') + '" stroke-width="1"/></svg>' +
+      '<figcaption>Side section through the centre: ' + fmt(Tc, 1) + ' mm thick at the hub, ' + fmt(p.te, 1) + ' mm at the rim, ' + fmt(2 * R, 0) + ' mm across. The white block is the slot, cut through its middle.</figcaption></figure>';
     // plan view
     var PW = 360, ps = (PW - 2 * pad) / (2 * R), PH = PW;
     var Xp = function (x) { return pad + (x + R) * ps; }, Yp = function (y) { return PH / 2 - y * ps; };
@@ -314,12 +327,11 @@
       rings += '<polygon points="' + pp.join(' ') + '" fill="none" stroke="' + css('--accent') + '" stroke-opacity="' + (i === 0 || i === n ? 1 : 0.45) + '" stroke-width="' + (i === 0 || i === n ? 1.5 : 0.8) + '"/>';
     }
     var cy = w.p.ceilY - w.d;
-    var plan = '<svg viewBox="0 0 ' + PW + ' ' + (PH + 30) + '" role="img" aria-label="Plan view of the wheel with its slot and knife edge">' + rings +
+    var plan = '<figure><svg viewBox="0 0 ' + PW + ' ' + PH + '" role="img" aria-label="Plan view of the wheel with its slot and knife edge">' + rings +
       '<polygon points="' + S.slotPolygon(p, p.ceilY).map(function (q) { return Xp(q[0]).toFixed(1) + ',' + Yp(q[1]).toFixed(1); }).join(' ') + '" fill="' + css('--card') + '" stroke="' + css('--fg') + '"/>' +
       '<line x1="' + Xp(-sTop).toFixed(1) + '" x2="' + Xp(sTop).toFixed(1) + '" y1="' + Yp(p.ceilY).toFixed(1) + '" y2="' + Yp(p.ceilY).toFixed(1) + '" stroke="' + css('--bad') + '" stroke-width="3"/>' +
-      '<circle cx="' + Xp(0).toFixed(1) + '" cy="' + Yp(cy).toFixed(1) + '" r="4" fill="' + css('--fg') + '"/>' +
-      '<text x="' + pad + '" y="' + (PH + 8) + '" font-size="11" fill="' + css('--bad') + '">red: the ceiling the knife edge rests on</text>' +
-      '<text x="' + pad + '" y="' + (PH + 22) + '" font-size="11" fill="' + css('--fg') + '">dot: centre of mass, ' + fmt(w.d, 2) + ' mm below the ceiling</text></svg>';
+      '<circle cx="' + Xp(0).toFixed(1) + '" cy="' + Yp(cy).toFixed(1) + '" r="4" fill="' + css('--fg') + '"/></svg>' +
+      '<figcaption><span class="bad">Red line</span>: the ceiling the knife edge rests on. <strong>Dot</strong>: the centre of mass, ' + fmt(w.d, 2) + ' mm below the ceiling.</figcaption></figure>';
     $('#sections').innerHTML = side + plan;
   }
 
@@ -359,7 +371,7 @@
     var mine = kit.wheels.map(function (w) { return w.k - w.body.k; });
     var maxErr = Math.max.apply(null, mine.map(Math.abs));
     var minWall = Math.min(wheel.p.te, wheel.p.Rp - Math.max.apply(null, S.slotPolygon(wheel.p, wheel.p.ceilY).map(function (q) { return Math.hypot(q[0], q[1]); })));
-    var facts = '<ul><li>Largest difference between a wheel’s k read from its mesh and the published value: <strong>' + maxErr.toExponential(1) + '</strong>.</li>' +
+    var facts = '<ul><li>Largest difference between a wheel’s k read from its mesh and the literature value: <strong>' + maxErr.toExponential(1) + '</strong>.</li>' +
       '<li>Thinnest wall: ' + fmt(minWall, 1) + ' mm (rule: at least 0.8 mm). Edge thickness ' + fmt(wheel.p.te, 1) + ' mm.</li>' +
       '<li>The slot lets a wheel swing about ' + fmt(ang, 0) + '&deg; each way before its wall comes within 0.3 mm of the blade; the start angles offered stop at 20&deg;. The narrow ceiling lets a wheel yaw (hang crooked) by at most ' + fmt(Math.min.apply(null, kit.wheels.map(function (w) { return S.yawLimit(w.p, w.p.Tc); })), 0) + ' to ' + fmt(Math.max.apply(null, kit.wheels.map(function (w) { return S.yawLimit(w.p, w.p.Tc); })), 0) + '&deg; depending on the wheel.</li>' +
       '<li>The blade is ' + fmt(kit.bladeLen, 0) + ' mm long' + (kit.bladeLen > 176 ? ' <span class="bad">too long for a 180 mm bed</span>' : '') + '; the wheels need ' + fmt(kit.span, 0) + ' mm of it.</li></ul>';
@@ -375,10 +387,10 @@
       var rows = e.pairs.map(function (p) {
         var a = kit.wheels[p.lo], b = kit.wheels[p.hi];
         var z = S.separation(a.body, b.body);
-        return '<tr><td>' + a.body.name + ' → ' + b.body.name + '</td><td class="num">' + fmt(100 * (periodOf(b) / periodOf(a) - 1), 1) + '%</td><td class="num">' + fmt(100 * p.share, 1) + '%</td><td class="num">' + fmt(100 * p.gapMin, 1) + '%</td><td class="num">' + (z > 20 ? '&gt; 20' : fmt(z, 1)) + '</td><td class="num">' + fmt(S.swingsApart(periodOf(a), periodOf(b), 0.25), 0) + '</td></tr>';
+        return '<tr><td>' + a.body.name + ' → ' + b.body.name + '</td><td class="num">' + fmt(100 * (periodOf(b) / periodOf(a) - 1), 1) + '%</td><td class="num">' + fmt(100 * p.share, 1) + '%</td><td class="num">' + fmt(100 * p.gapMin, 1) + '%</td><td class="num">' + (z > 20 ? '&gt; 20' : fmt(z, 1)) + (a.body.sigmaAssumed || b.body.sigmaAssumed ? ' *' : '') + '</td><td class="num">' + fmt(S.swingsApart(periodOf(a), periodOf(b), 0.25), 0) + '</td></tr>';
       }).join('');
-      $('#ens').innerHTML = '<table><thead><tr><th>Neighbours by k</th><th class="num">period gap as designed</th><th class="num">printed order kept</th><th class="num">smallest gap seen</th><th class="num">published separation (&sigma;)</th><th class="num">swings to a quarter-swing lead</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<p class="note small">400 sets, each wheel with its own random errors: every outline off by N(0, ' + S.PRINT_SPREAD.sxy + ' mm), heights by N(0, ' + 100 * S.PRINT_SPREAD.sz + '%), the ceiling by N(0, ' + S.PRINT_SPREAD.sdc + ' mm), the wheel hanging anywhere within its yaw range, one shared knife edge of radius N(' + S.PRINT_SPREAD.rho + ', ' + S.PRINT_SPREAD.srho + ') mm. These spreads are my assumptions, not measurements. A negative smallest gap means one trial swapped the pair. The separation column is how many standard errors apart the two published values are: below 2, the data themselves do not say which world is more centrally condensed.</p>';
+      $('#ens').innerHTML = '<table><thead><tr><th>Neighbours by k</th><th class="num">period gap as designed</th><th class="num">printed order kept</th><th class="num">smallest gap seen</th><th class="num">literature separation (&sigma;)</th><th class="num">swings to a quarter-swing lead</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="note small">400 sets, each wheel with its own random errors: every outline off by N(0, ' + S.PRINT_SPREAD.sxy + ' mm), heights by N(0, ' + 100 * S.PRINT_SPREAD.sz + '%), the ceiling by N(0, ' + S.PRINT_SPREAD.sdc + ' mm), the wheel hanging anywhere within its yaw range, one shared knife edge of radius N(' + S.PRINT_SPREAD.rho + ', ' + S.PRINT_SPREAD.srho + ') mm. These spreads are my assumptions, not measurements. A negative smallest gap means one trial swapped the pair. The separation column is how many standard errors apart the two literature values are: below 2, the data themselves do not say which world is more centrally condensed. * Earth\'s error bar (0.0001) is my placeholder, not a published one, so a separation with Earth in it is only a guess.</p>';
       btn.disabled = false;
     }, 20);
   }

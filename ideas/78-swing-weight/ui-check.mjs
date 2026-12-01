@@ -68,6 +68,19 @@ const errors = [];
   await page.keyboard.press('ArrowRight');
   const after = await page.evaluate(() => JSON.stringify(window.__swing.state.rot));
   check(before !== after, 'arrow keys turn the mesh view');
+  // the side-section and plan captions are HTML under their drawings, and none runs past its box (the SVG text of the first version was cut off at 1280 px)
+  const caps = await page.$$eval('#sections figcaption', (c) => c.map((x) => ({ over: x.scrollWidth - x.clientWidth, right: x.getBoundingClientRect().right, box: x.parentElement.getBoundingClientRect().right })));
+  check(caps.length === 2 && caps.every((c) => c.over <= 1 && c.right <= c.box + 1) && (await page.$$eval('#sections svg text', (t) => t.length)) === 0, 'both section captions fit inside their figure: ' + JSON.stringify(caps));
+  const touch = await page.$$eval('#swing, #traces, #lead', (cs) => cs.map((c) => getComputedStyle(c).touchAction));
+  check(touch.every((t) => t === 'auto'), 'the charts that are not drawn on by a finger let a swipe scroll the page: ' + touch.join(','));
+  check((await page.$eval('#bodies', (e) => e.textContent)).includes('my placeholder'), "Earth's error bar is marked as a placeholder in the chips");
+  // fewer than two worlds: nothing from the last set stays on the page
+  for (const id of ['ganymede', 'earth', 'mars']) await page.click(`#bodies input[value="${id}"]`);
+  const left = await page.evaluate(() => ({ msg: document.querySelector('#set-msg').textContent, pace: document.querySelectorAll('#pace tr').length, dl: document.querySelectorAll('#downloads tr').length, ens: document.querySelector('#ens').innerHTML.length, sec: document.querySelector('#sections').innerHTML.length, checks: document.querySelector('#checks').innerHTML.length, which: document.querySelector('#which').options.length }));
+  check(/at least two/.test(left.msg) && left.pace === 0 && left.dl === 0 && left.ens === 0 && left.sec === 0 && left.checks === 0 && left.which === 0, 'one world left: tables, downloads and drawings are emptied: ' + JSON.stringify(left));
+  await page.click('#bodies input[value="earth"]');
+  const back = await page.$$eval('#downloads tbody tr', (t) => t.length);
+  check(back === 5, 'choosing a second world brings the set back (' + back + ' rows)');
   await page.close();
 }
 {

@@ -18,13 +18,13 @@
      k = normalised polar moment of inertia C/(M R^2) from spacecraft gravity and spin data.
      sigma is the published 1-sigma (or my reading of it). See the README for what was and was not opened. */
   const BODIES = [
-    { id: 'ganymede', name: 'Ganymede', k: 0.3115, sigma: 0.0028, short: 'GA', src: 'Galileo Doppler tracking (J. D. Anderson et al.), as tabulated in Physics Today' },
-    { id: 'earth', name: 'Earth', k: 0.3307, sigma: 0.0001, short: 'EA', src: 'Williams 1994, Astronomical Journal 108:711: 0.3307007 from J2 and the precession rate (the 0.0001 here is my placeholder, not a published error)' },
-    { id: 'mercury', name: 'Mercury', k: 0.333, sigma: 0.005, short: 'ME', src: 'Genova et al. 2019, Geophysical Research Letters 46:3625: 0.333 +/- 0.005' },
+    { id: 'ganymede', name: 'Ganymede', k: 0.3115, sigma: 0.0028, short: 'GA', src: 'Galileo Doppler tracking (J. D. Anderson et al.), as tabulated in Physics Today; a later Juno-plus-Galileo analysis (Gomez Casajus et al. 2022, GRL 49:e2022GL099475) is reported to give a higher value with wider intervals' },
+    { id: 'earth', name: 'Earth', k: 0.3307, sigma: 0.0001, short: 'EA', sigmaAssumed: true, src: 'Williams 1994, Astronomical Journal 108:711: 0.3307007 from J2 and the precession rate (the 0.0001 here is my placeholder, not a published error)' },
+    { id: 'mercury', name: 'Mercury', k: 0.333, sigma: 0.005, short: 'ME', src: 'Genova et al. 2019, Geophysical Research Letters 46:3625: 0.333 +/- 0.005 (a later 0.343 +/- 0.006, Bertone et al. 2021, is reported)' },
     { id: 'titan', name: 'Titan', k: 0.3414, sigma: 0.0005, short: 'TI', src: 'Iess et al. 2010, Science 327:1367 (value as quoted by Baland et al. 2011, arXiv:1104.2741)' },
     { id: 'callisto', name: 'Callisto', k: 0.3549, sigma: 0.0042, short: 'CA', src: 'Galileo (J. D. Anderson et al. 2001), as tabulated in Physics Today' },
-    { id: 'mars', name: 'Mars', k: 0.3637, sigma: 0.0001, short: 'MA', src: 'MRO gravity field, Konopliv et al. 2016, Icarus 274:253 (0.36367 +/- 0.00010 as quoted by Baland et al. 2020)' },
-    { id: 'moon', name: 'Moon', k: 0.3932, sigma: 0.0002, short: 'MO', src: 'Lunar laser ranging with the GRAIL gravity field (Williams et al.); 0.3932 +/- 0.0002' },
+    { id: 'mars', name: 'Mars', k: 0.3637, sigma: 0.0001, short: 'MA', src: 'Baland et al. 2020, Celestial Mechanics and Dynamical Astronomy (doi 10.1007/s10569-020-09986-0): 0.36367 +/- 0.00010, derived from the Konopliv et al. 2016 precession rate and the MRO120D J2 (a variant with the J2000 precession rate gives 0.36370)' },
+    { id: 'moon', name: 'Moon', k: 0.3932, sigma: 0.0002, short: 'MO', src: 'Williams, 16th International Workshop on Laser Ranging: 0.3932 +/- 0.0002 from a pre-GRAIL gravity field, normalised to R = 1738.0 km (0.3936 at 1737.1 km)' },
     { id: 'ball', name: 'Uniform ball', k: 0.4, sigma: 0, short: 'UB', src: 'exactly 2/5 for a ball of the same density throughout (not a measurement)' },
   ];
   const BODY = Object.fromEntries(BODIES.map((b) => [b.id, b]));
@@ -512,14 +512,15 @@
     return (cross[n - 1] - cross[0]) / (n - 1);
   }
 
-  /* Draw printed wheels: each outline moves by eps (mm, all of it at once), heights scale by 1 + ez, and the knife
-     contact sits dd away from where the design put it. Returns the small-angle period with the knife edge radius. */
+  /* Draw printed wheels: each outline moves by eps (mm, all of it at once: the rim and plateau grow by eps, the slot is a hole so it
+     shrinks, its ceiling comes DOWN by eps and its floor goes UP by eps), heights scale by 1 + ez, and the knife
+     contact sits dc away from where that offset ceiling lands. Returns the small-angle period with the knife edge radius. */
   function printedPeriod(design, errors, rho = EDGE_RADIUS) {
     const p = Object.assign({}, design.p);
     const eps = errors.eps, ez = errors.ez;
     const q = Object.assign({}, p, {
       R: p.R + eps, Rp: p.Rp + eps, slotTop: p.slotTop - 2 * eps, slotBot: p.slotBot - 2 * eps, slotH: p.slotH - 2 * eps,
-      te: p.te * (1 + ez), Tc: p.Tc * (1 + ez), ceilFixed: p.ceilY + eps + (errors.dc || 0),
+      te: p.te * (1 + ez), Tc: p.Tc * (1 + ez), ceilFixed: p.ceilY - eps + (errors.dc || 0),
     });
     const qp = quickProps(q, design.d);
     // the radius that defines k stays the nominal one: it is what the wheel is compared against

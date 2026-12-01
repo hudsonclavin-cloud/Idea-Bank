@@ -46,7 +46,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-vi
 .scrub input { flex: 1 1 200px; min-height: 32px; accent-color: var(--accent); }
 output { font-variant-numeric: tabular-nums; color: var(--fg); min-width: 5em; }
 canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; touch-action: none; }
-#traces, #swing { touch-action: auto; }
+#traces, #swing, #lead { touch-action: auto; }
 .table-wrap { overflow-x: auto; margin: 8px 0; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -57,7 +57,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .warn { color: var(--warn); font-weight: 700; }
 .look { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 820px) { .look { grid-template-columns: 1.1fr 1fr; } }
-.look svg { width: 100%; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.look svg { width: 100%; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.look figure { margin: 0 0 12px; }
+.look figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
 .two { display: grid; grid-template-columns: 1fr; gap: 6px 24px; }
 @media (min-width: 700px) { .two { grid-template-columns: 1fr 1fr; } }
 ul { padding-left: 1.2em; margin: 0.2em 0; }

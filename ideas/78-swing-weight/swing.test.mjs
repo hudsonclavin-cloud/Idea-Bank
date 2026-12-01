@@ -154,7 +154,7 @@ test('every wheel of every set is a closed solid on the bed, with no overhang pa
   let n = 0;
   for (const [D, d] of grid) {
     const set = S.designSet(ALL, { D, d });
-    if (set.error) { assert.equal(D === 46 && d === 10, true, 'only 46 mm with a 10 mm knife height is out of reach'); continue; }
+    assert.ok(!set.error, `D=${D} d=${d}: ${set.error}`);   // an earlier version excused 46 mm with 10 mm here; the excuse was never exercised and was false
     for (const w of set.wheels) {
       n++;
       const bytes = S.stl(w.mesh, 'x');
@@ -185,10 +185,30 @@ test('every wheel has the published k when its own mesh is integrated, and a set
   }
 });
 
+test('every diameter and knife height the page offers gives a set of all eight worlds, and a smaller k is always a shorter period', () => {
+  const APP = fs.readFileSync(path.join(HERE, 'app.js'), 'utf8');
+  const menu = (name) => JSON.parse(new RegExp('var ' + name + ' = (\\[[^\\]]*\\]);').exec(APP)[1]);
+  const DIAMS = menu('DIAMS'), PIVOTS = menu('PIVOTS');
+  assert.equal(DIAMS.length * PIVOTS.length, 36);
+  let worst = 0;
+  for (const D of DIAMS) for (const d of PIVOTS) {
+    const set = S.designSet(ALL, { D, d });
+    assert.ok(!set.error, `D=${D} d=${d}: ${set.error}`);
+    assert.equal(set.wheels.length, ALL.length);
+    worst = Math.max(worst, ...set.wheels.map((w) => w.p.Tc));
+    const T = set.wheels.map((w) => S.periodRocker(w.k * w.p.R * w.p.R, w.d, S.EDGE_RADIUS));
+    for (let i = 1; i < T.length; i++) assert.ok(T[i] > T[i - 1], `${set.wheels[i].body.id} slower than ${set.wheels[i - 1].body.id} at D=${D} d=${d}`);
+  }
+  assert.ok(worst <= 26 + 1e-9, 'the tallest hub in any of the 36 sets is within the solver limit: ' + worst);
+  assert.equal(worst.toFixed(1), '19.3');
+  const odd = S.designSet(ALL, { D: 46, d: 10 });     // the combination an earlier README called unreachable
+  assert.equal(odd.volume, 10800); assert.equal(Math.max(...odd.wheels.map((w) => w.p.Tc)).toFixed(1), '17.0');
+});
+
 test('walls: the thinnest wall of any wheel, stand or blade is at least 0.8 mm', () => {
   for (const [D, d] of grid) {
     const set = S.designSet(ALL, { D, d });
-    if (set.error) continue;
+    assert.ok(!set.error, `D=${D} d=${d}`);
     for (const w of set.wheels) {
       const far = Math.max(...S.slotPolygon(w.p, w.p.ceilY).map(([x, y]) => Math.hypot(x, y)));
       assert.ok(w.p.Rp - far >= 2.5, `hub wall ${w.p.Rp - far}`);
@@ -239,7 +259,7 @@ test('a flat ceiling rolling on a knife edge of radius rho: the formula, the int
 test('a wheel with a smaller k always swings faster, in every set', () => {
   for (const [D, d] of grid) {
     const set = S.designSet(ALL, { D, d });
-    if (set.error) continue;
+    assert.ok(!set.error, `D=${D} d=${d}`);
     const T = set.wheels.map((w) => S.periodRocker(w.k * w.p.R * w.p.R, w.d, S.EDGE_RADIUS));
     for (let i = 1; i < T.length; i++) assert.ok(T[i] > T[i - 1], `${set.wheels[i].body.id} slower than ${set.wheels[i - 1].body.id} at D=${D} d=${d}`);
   }
@@ -267,6 +287,27 @@ test('print variation: with no errors the ensemble keeps every order, and it is 
   set.wheels.forEach((w) => { const q = S.printedPeriod(w, { eps: 0, ez: 0, dc: 0 }); rel(q.T, S.periodRocker(w.k * w.p.R * w.p.R, w.d, S.EDGE_RADIUS), 5e-7); near(q.k, w.k, 1e-6, 'k'); });
 });
 
+test('an outline that grows by eps moves the slot ceiling DOWN by eps: printedPeriod matches a wheel actually built with the offset outlines', () => {
+  // build the offset wheel with the mesh code (rim and plateau out by eps, the slot hole narrower by 2 eps in width and height,
+  // its ceiling down by eps) and read its period off its own triangles; the first version had the ceiling moving UP
+  const set = S.designSet(DEFAULT_IDS, { D: 52, d: 10 });
+  for (const w of set.wheels) {
+    const p = w.p, T0 = S.periodRocker(w.k * p.R * p.R, w.d, S.EDGE_RADIUS);
+    const shift = {};
+    for (const [eps, dc] of [[0.2, 0], [-0.2, 0], [0.1, 0.15], [-0.1, -0.15]]) {
+      const q = Object.assign({}, p, { R: p.R + eps, Rp: p.Rp + eps, slotTop: p.slotTop - 2 * eps, slotBot: p.slotBot - 2 * eps, slotH: p.slotH - 2 * eps, ceilY: p.ceilY - eps + dc });
+      const mp = S.massProps(S.wheelMesh(q));
+      const Tm = S.periodRocker(mp.Izz_cm / mp.volume, q.ceilY - mp.centroid[1], S.EDGE_RADIUS);
+      const Tp = S.printedPeriod(w, { eps, ez: 0, dc }).T;
+      rel(Tp, Tm, 1e-5, `${w.body.id} eps=${eps} dc=${dc}`);
+      shift[eps + '/' + dc] = Tp / T0 - 1;
+    }
+    // +0.2 mm everywhere lengthens the period by 0.6% to 0.8% (the first version said it shortened it by 0.1% to 0.2%)
+    assert.ok(shift['0.2/0'] > 0.005 && shift['0.2/0'] < 0.009, `${w.body.id} ${shift['0.2/0']}`);
+    assert.ok(shift['-0.2/0'] < -0.004 && shift['-0.2/0'] > -0.009);
+  }
+});
+
 test('published separation and swing counting', () => {
   const m = S.BODY.mercury, e = S.BODY.earth, ball = S.BODY.ball;
   assert.ok(S.separation(m, e) < 1, 'Mercury and Earth are within one standard error of each other');
@@ -276,6 +317,8 @@ test('published separation and swing counting', () => {
   const bodies = S.BODIES.map((b) => b.k);
   assert.deepEqual(bodies, bodies.slice().sort((a, b) => a - b), 'bodies listed in order of k');
   S.BODIES.forEach((b) => assert.ok(b.src.length > 20 && b.sigma >= 0));
+  assert.deepEqual(S.BODIES.filter((b) => b.sigmaAssumed).map((b) => b.id), ['earth'], 'only Earth\'s error bar is a placeholder');
+  assert.match(S.BODY.moon.src, /pre-GRAIL/); assert.match(S.BODY.mars.src, /Baland et al\. 2020/);
 });
 
 /* ------------------------------------------------------------------ the rack, the STL and the committed files */

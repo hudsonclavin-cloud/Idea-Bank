@@ -52,24 +52,74 @@ test('the periods, gaps and swing counts quoted in the README are what the code 
   void e1;
 });
 
+test('how far apart the wheels are, against what a hand can tell (Debats et al. 2012: Weber fractions of about 22% and 13%)', () => {
+  const k = ['ganymede', 'earth', 'mars', 'moon'].map((id) => S.BODY[id].k), R = 26;
+  const grip = k.map((x) => x * R * R + 10 * 10);      // inertia per unit mass about a point 10 mm from the centre of mass
+  const pc = (a, b) => (100 * (b / a - 1)).toFixed(1);
+  assert.deepEqual([1, 2, 3].map((i) => pc(k[i - 1], k[i])), ['6.2', '10.0', '8.1']);
+  assert.deepEqual([1, 2, 3].map((i) => pc(grip[i - 1], grip[i])), ['4.2', '6.9', '5.8']);
+  // every pair, not only the ones the prose happens to name: the first version said only Ganymede against the Moon reached the range
+  assert.equal(pc(k[0], k[3]), '26.2'); assert.equal(pc(grip[0], grip[3]), '17.8');
+  assert.deepEqual([[0, 2], [1, 3], [0, 3]].map(([a, b]) => pc(k[a], k[b])), ['16.8', '18.9', '26.2']);
+  assert.deepEqual([[0, 2], [1, 3], [0, 3]].map(([a, b]) => pc(grip[a], grip[b])), ['11.4', '13.1', '17.8']);
+  for (const s of ['6.2%, 10.0% and 8.1% in k', '4.2%, 6.9% and 5.8%', '16.8% in k, 11.4% about such a grip', '18.9% in k, 13.1% about the grip', '26.2% in k, 17.8% about the grip', 'two or three places apart', 'about 22%', 'about 13%']) assert.ok(CLAIMS.includes(s), s);
+  assert.ok(!CLAIMS.includes('only Ganymede against the Moon') && !CLAIMS.includes('only the widest pair might'), 'the pairs two and three places apart also reach the range');
+  assert.ok(HTML.includes('Earth against the Moon 18.9%') && !HTML.includes('only the widest pairs'));
+  assert.ok(!CLAIMS.includes('read no thresholds') && !CLAIMS.includes('I do not know whether that is above anyone'), 'the first version said no threshold was known');
+  assert.ok(HTML.includes('13% to 22%'));
+});
+
+test('the claims about where the numbers come from and who did what', () => {
+  assert.ok(!/knife edges \(1818\)\./.test(CLAIMS) && !CLAIMS.includes('has measured moments of inertia since Henry Kater'), 'Kater built his pendulum to find g, not a moment of inertia');
+  assert.ok(CLAIMS.includes('Kater') && CLAIMS.includes('length of the seconds pendulum'));
+  assert.ok(CLAIMS.includes('pre-GRAIL') && CLAIMS.includes('1738.0 km') && CLAIMS.includes('0.3936'));
+  assert.ok(CLAIMS.includes('Baland et al. (2020)') && CLAIMS.includes('Celestial Mechanics and Dynamical Astronomy') && CLAIMS.includes('0.36370'));
+  assert.ok(CLAIMS.includes('Gomez Casajus') && CLAIMS.includes('Bertone') && CLAIMS.includes('0.343'));
+  assert.ok(CLAIMS.includes('literature values'));
+  assert.ok(!/published ones/.test(HTML) && !/equals its world's published/.test(HTML));
+  assert.ok(HTML.includes('literature values') && HTML.includes('placeholder'));
+  assert.ok(APP.includes('my placeholder') && /sigmaAssumed/.test(APP));
+});
+
+test('what the files and the menus are said to hold', () => {
+  assert.ok(!CLAIMS.includes('eight reachable') && !CLAIMS.includes('has no common volume'), 'the unreachable-combination claim of the first version was false');
+  assert.ok(CLAIMS.includes('all 36'));
+  const files = fs.readdirSync(HERE).filter((f) => f.endsWith('.stl')).sort();
+  assert.deepEqual(files, ['blade.stl', 'coupon.stl', 'default.stl', 'stand.stl']);
+  assert.ok(CLAIMS.includes('only one of the four wheels') && CLAIMS.includes('the page'), 'the README says only the Earth wheel is committed');
+  assert.ok(!CLAIMS.includes('are the default four-world set'), 'the first version called the four committed files the default set');
+});
+
+test('the page: stale tables are cleared, captions are HTML, and the chart that is not interactive does not trap a swipe', () => {
+  assert.ok(/function clearKit\(\)/.test(APP) && (APP.match(/clearKit\(\);/g) || []).length >= 2);
+  const sections = APP.slice(APP.indexOf('function drawSections'), APP.indexOf('function installDrag'));
+  assert.ok(!/<text /.test(sections), 'captions are figcaptions, not SVG text that can run past the viewBox');
+  assert.ok((sections.match(/<figcaption>/g) || []).length === 2);
+  assert.match(CSS, /#traces, #swing, #lead \{ touch-action: auto; \}/);
+  assert.ok(!/table above says/.test(HTML) && !/same width/.test(HTML));
+});
+
 test('the ensemble figures quoted in the README (5,000 printed sets, seed 2; six and seven worlds, 2,000 sets, seed 3)', () => {
   const set = S.designSet(['ganymede', 'earth', 'mars', 'moon'], { D: 52, d: 10 });
   const e = S.ensemble(set, 5000, 2);
-  assert.deepEqual(e.pairs.map((p) => pct(p.share)), ['100.00%', '100.00%', '99.98%']);
-  assert.deepEqual(e.pairs.map((p) => (100 * p.gapMin).toFixed(2)), ['0.12', '1.32', '-0.02']);
+  assert.deepEqual(e.pairs.map((p) => pct(p.share)), ['99.98%', '100.00%', '99.92%']);
+  assert.deepEqual(e.pairs.map((p) => (100 * p.gapMin).toFixed(2)), ['-0.05', '0.65', '-0.17']);
+  assert.equal((100 * Math.min(...e.relSpread)).toFixed(2), '0.56'); assert.equal((100 * Math.max(...e.relSpread)).toFixed(2), '0.78');
   const ny = S.ensemble(set, 5000, 2, Object.assign({}, S.PRINT_SPREAD, { yaw: 0 }));
-  assert.deepEqual(ny.pairs.map((p) => pct(p.share)), ['100.00%', '100.00%', '100.00%']);
-  assert.deepEqual(ny.pairs.map((p) => (100 * p.gapMin).toFixed(2)), ['0.56', '1.83', '1.32']);
-  assert.ok(CLAIMS.includes('100.00% (Ganymede below Earth), 100.00% (Earth below Mars) and 99.98% (Mars below the Moon)'));
-  assert.ok(CLAIMS.includes('+0.12%, +1.32% and −0.02%') && CLAIMS.includes('+0.56%, +1.83%, +1.32%'));
+  assert.deepEqual(ny.pairs.map((p) => pct(p.share)), ['99.98%', '100.00%', '100.00%']);
+  assert.deepEqual(ny.pairs.map((p) => (100 * p.gapMin).toFixed(2)), ['-0.16', '1.34', '0.49']);
+  assert.ok(CLAIMS.includes('99.98% (Ganymede below Earth), 100.00% (Earth below Mars) and 99.92% (Mars below the Moon)'));
+  assert.ok(CLAIMS.includes('−0.05%, +0.65% and −0.17%') && CLAIMS.includes('99.98%, 100.00% and 100.00% (smallest gaps −0.16%, +1.34%, +0.49%)'));
+  assert.ok(CLAIMS.includes('0.56% to 0.78%'));
+  assert.ok(!CLAIMS.includes('Without yaw all three are 100.00%'), 'the no-yaw claim of the first version');
   const six = S.designSet(['ganymede', 'earth', 'titan', 'callisto', 'mars', 'moon'], { D: 52, d: 10 });
   const e6 = S.ensemble(six, 2000, 3);
-  assert.deepEqual(e6.pairs.map((p) => (100 * p.share).toFixed(1)), ['100.0', '98.5', '99.2', '91.8', '100.0']);
-  assert.ok(CLAIMS.includes('Earth below Titan 98.5% of the time, Titan below Callisto 99.2% and Callisto below Mars 91.8%'));
+  assert.deepEqual(e6.pairs.map((p) => (100 * p.share).toFixed(1)), ['100.0', '95.4', '96.2', '87.5', '99.9']);
+  assert.ok(CLAIMS.includes('Earth below Titan 95.4% of the time, Titan below Callisto 96.2% and Callisto below Mars 87.5%'));
   const seven = S.designSet(['ganymede', 'earth', 'mercury', 'titan', 'callisto', 'mars', 'moon'], { D: 52, d: 10 });
   const e7 = S.ensemble(seven, 2000, 3);
-  assert.equal(Math.round(100 * e7.pairs[1].share), 69);
-  assert.ok(CLAIMS.includes('survives only 69% of the time') && CLAIMS.includes('0.46 standard errors'));
+  assert.equal((100 * e7.pairs[1].share).toFixed(2), '66.55');
+  assert.ok(CLAIMS.includes('survives only 66.55% of the time') && CLAIMS.includes('0.46 standard errors'));
   assert.equal(S.separation(S.BODY.mercury, S.BODY.earth).toFixed(2), '0.46');
 });
 
@@ -78,11 +128,13 @@ test('the knife-height sweep quoted in the README', () => {
     const set = S.designSet(['ganymede', 'earth', 'mars', 'moon'], { D: 52, d });
     return S.ensemble(set, 5000, 2).pairs.map((p) => 100 * p.share);
   });
-  assert.deepEqual(rows.map((r) => r[0].toFixed(1)), ['95.0', '98.1', '99.6', '99.9', '100.0']);
-  assert.equal(rows[3][0].toFixed(2), '99.94');
-  assert.deepEqual(rows.map((r) => r[1].toFixed(1)), ['99.7', '99.9', '100.0', '100.0', '100.0']);
-  assert.deepEqual(rows.map((r) => r[2].toFixed(2)), ['98.70', '99.62', '99.92', '99.98', '99.98']);
-  assert.ok(CLAIMS.includes('95.0% of the time at a 6 mm knife height, 98.1% at 7, 99.6% at 8, 99.94% at 9 and 100.00% at 10'));
+  assert.deepEqual(rows.map((r) => r[0].toFixed(1)), ['97.8', '99.1', '99.7', '99.9', '100.0']);
+  assert.equal(rows[3][0].toFixed(2), '99.88');
+  assert.deepEqual(rows.map((r) => r[0].toFixed(2)), ['97.80', '99.12', '99.74', '99.88', '99.98']);
+  assert.deepEqual(rows.map((r) => r[1].toFixed(2)), ['99.84', '99.96', '100.00', '100.00', '100.00']);
+  assert.deepEqual(rows.map((r) => r[2].toFixed(2)), ['98.24', '99.16', '99.62', '99.84', '99.92']);
+  assert.ok(CLAIMS.includes('97.8% of the time at a 6 mm knife height, 99.1% at 7, 99.7% at 8, 99.88% at 9 and 99.98% at 10'));
+  assert.ok(CLAIMS.includes('99.84%, 99.96%, 100%, 100% and 100% for Earth below Mars, and 98.2%, 99.2%, 99.6%, 99.8% and 99.9% for Mars below the Moon'));
 });
 
 test('the yaw figures and the swing the slot allows', () => {
