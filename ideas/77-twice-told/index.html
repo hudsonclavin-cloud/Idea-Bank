@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twice Told</title>
+<meta name="description" content="A model town where nobody believes a rumour until two neighbours have told them. Find by hand the share of first believers that tips your town, then find out that the tipping point belongs to the size of the town and not to the rule.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <p class="kicker">A model town &middot; one rule</p>
+  <h1>Twice Told</h1>
+  <p class="lede">Nobody in this town believes a rumour on one neighbour&rsquo;s word. Once two of the four neighbours believe it, so do you, and nobody ever stops. Scatter a few first believers at random and the town either stalls in blocks or goes over completely. Find, by hand, the share of first believers at which your town tips. Then find out what it was that you measured.</p>
+</header>
+
+<main>
+
+<section aria-labelledby="h-town">
+  <h2 id="h-town">One town</h2>
+  <div class="lab">
+    <div class="guess lab-guess" id="guessBox">
+      <p class="q"><strong>Before you touch the slider.</strong> <span id="guessQ">This town is 32 &times; 32: 1,024 households.</span> With the few first believers shown, the rumour has stalled. <span id="guessAsk">What share of the town has to believe first for everyone to end up believing?</span></p>
+      <div class="chips" id="guessChips" role="group" aria-label="Your guess">
+        <button type="button" data-v="0.02">2%</button><button type="button" data-v="0.05">5%</button><button type="button" data-v="0.1">10%</button><button type="button" data-v="0.2">20%</button><button type="button" data-v="0.35">35%</button><button type="button" data-v="0.5">50%</button><button type="button" data-v="0.7">70%</button>
+      </div>
+      <p class="said" id="guessSaid" aria-live="polite">Pick one. The slider unlocks when you have.</p>
+    </div>
+
+    <figure class="town-fig lab-town">
+      <canvas id="town" role="img" aria-label="The town from above: a square grid of households. First believers are dark; households convinced later are tinted, darker the sooner they came round; the rest are blank."></canvas>
+      <figcaption class="legend">
+        <span><i class="sw sw-first"></i>believed first</span>
+        <span><i class="sw sw-early"></i>convinced early</span>
+        <span><i class="sw sw-late"></i>convinced late</span>
+        <span><i class="sw sw-none"></i>not convinced</span>
+        <span id="legendNever" hidden><i class="sw sw-never"></i>never believes</span>
+      </figcaption>
+    </figure>
+
+    <div class="hunt lab-hunt" id="hunt">
+      <label class="slider-label" for="share">First believers <output id="shareOut" for="share">none</output></label>
+      <input id="share" type="range" min="0" max="1000" step="1" value="200" disabled aria-describedby="outcome">
+      <div class="row">
+        <button type="button" class="btn btn-small" id="less" disabled aria-label="One first believer fewer">&minus; one</button>
+        <button type="button" class="btn btn-small" id="more" disabled aria-label="One first believer more">+ one</button>
+        <button type="button" class="btn btn-small" id="watch" disabled>Watch it spread</button>
+        <button type="button" class="btn btn-small" id="another" disabled>Another town</button>
+      </div>
+      <p class="outcome" id="outcome" aria-live="polite">No first believers yet.</p>
+      <p class="monitor" id="monitor"></p>
+    </div>
+
+    <div class="lab-rest">
+      <p class="found" id="found" aria-live="polite" hidden></p>
+      <p class="handlist" id="handList" hidden></p>
+      <figure class="mini">
+        <canvas id="stair" role="img" aria-label="For this town: the share believing in the end against the share believing first, drawn as far as you have explored. The line under the slider says the same in words."></canvas>
+        <figcaption>This town only: who believes in the end (up) against who believed first (across), drawn as far as you have explored. The dashed line is the first believers themselves. A shaded stretch is where the tipping point must be: you have been on both sides of it and not yet closed in.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-many">
+  <h2 id="h-many">Two hundred towns</h2>
+  <p>A town&rsquo;s first believers are an accident, so every town has its own tipping point. One town cannot tell you what is typical. Two hundred can, and the spread between them is part of the answer.</p>
+  <div class="row">
+    <button type="button" class="btn btn-primary" id="runMany">Tip 200 towns of this size</button>
+    <button type="button" class="btn" id="stopMany" hidden>Stop</button>
+    <span class="progress" id="progMany" role="status" aria-live="polite"></span>
+  </div>
+  <figure class="panelfig">
+    <canvas id="hist" role="img" aria-label="Dot plot of the tipping shares of many towns of the current size: one dot per town."></canvas>
+    <figcaption>One dot per town, placed at the share of first believers at which that town tips. The band is the 95% interval for the median. The upright line is the share on the slider above: dots to its left have tipped.</figcaption>
+  </figure>
+  <p class="said" id="manySaid" aria-live="polite">Nothing measured yet.</p>
+
+  <div class="thumbs-wrap">
+    <p class="thumbs-head" id="thumbsHead">Eight other towns, all at the share on the slider.</p>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-size">
+  <h2 id="h-size">A bigger town</h2>
+  <div class="guess">
+    <p class="q"><strong>One more guess.</strong> Keep the rule and make the town bigger: four times the households, then four times again. Will it take a larger share of first believers to tip it, the same share, or a smaller one?</p>
+    <div class="chips" id="sizeChips" role="group" aria-label="Your guess about bigger towns">
+      <button type="button" data-v="larger">a larger share</button><button type="button" data-v="same">the same share</button><button type="button" data-v="smaller">a smaller share</button>
+    </div>
+    <p class="said" id="sizeSaid" aria-live="polite">Pick one, then measure.</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn btn-primary" id="runSizes" disabled>Measure every size</button>
+    <button type="button" class="btn" id="stopSizes" hidden>Stop</button>
+    <label class="check"><input type="checkbox" id="big"> include 256 &times; 256 (slower)</label>
+    <span class="progress" id="progSizes" role="status" aria-live="polite"></span>
+  </div>
+  <figure class="panelfig">
+    <canvas id="sizes" role="img" aria-label="Tipping share against the side of the town, for towns from 8 by 8 up to 256 by 256 and beyond."></canvas>
+    <figcaption id="sizesCap">Each mark is a set of towns of one size: the ring is the median tipping share, the thick bar the middle half of towns, the thin bar the middle 80%.</figcaption>
+  </figure>
+  <p class="said" id="sizesSaid" aria-live="polite"></p>
+
+  <div class="prose" id="theorem" hidden>
+    <p>It keeps falling, and a theorem says it never stops. On an endless grid with this rule, <em>any</em> share of first believers, however small, ends with every household believing (van Enter, 1987). So the rule has no tipping point. What you found by hand was real, and you could measure it to a tenth of a percent, but it was a fact about the size of your town.</p>
+    <p>The reason is the one lucky block. First believers that happen to sit close together convince the households between them and fill in a rectangle. A rectangle grows a whole row whenever one first believer lies along its side, and the longer the side, the likelier that is. So a small block usually stalls and a big enough one almost never does. A bigger town has more places for one such block to start, and it only takes one.</p>
+    <p>How fast does it fall? Like one over the logarithm of the town&rsquo;s side (Aizenman and Lebowitz, 1988), which is very slowly: squaring the side only halves the share. Holroyd (2003) pinned the constant: tipping share &times; ln(side) tends to &pi;&sup2;/18 = 0.548. <span id="lambdaSaid"></span> Simulations published in 1989, on squares up to 28,800 across, gave 0.245 &plusmn; 0.015 and were read as the limit. The theorem showed they were not close to it, and Gravner and Holroyd (2008) proved that the gap closes no faster than one over the square root of ln(side). The dotted line on the chart is the theorem&rsquo;s leading term: right in the limit, and for towns of 64 across and more it is over double what is measured here. The 0.245 of the 1989 simulations is less than half of 0.548 in the same way.</p>
+  </div>
+</section>
+
+<section aria-labelledby="h-proof">
+  <h2 id="h-proof">What can be proven</h2>
+  <p>Here the first believers are yours to place. Tap squares to convince a town of <span class="js-b">8 &times; 8</span> with as few as you can.</p>
+  <div class="proof">
+    <div class="board-wrap">
+      <div class="board" id="board" role="group" aria-label="A small town, one button for each household. Space or enter adds or removes a first believer; arrow keys move between households."></div>
+      <div class="row">
+        <button type="button" class="btn btn-small" id="boardClear">Clear</button>
+        <button type="button" class="btn btn-small" id="boardScatter">Scatter at random</button>
+        <button type="button" class="btn btn-small" id="boardShow">Show one way</button>
+        <label class="check">side <select id="boardSize"><option>5</option><option selected>8</option><option>10</option></select></label>
+      </div>
+    </div>
+    <div class="proof-text">
+      <p class="outcome" id="boardSaid" aria-live="polite"></p>
+      <p><strong>Fewer than <span class="js-bn">8</span> can never do it.</strong> Count the <em>exposed sides</em>: every side of a believing household that faces a household that does not believe, or the edge of town. A first believer exposes at most four. A household that comes round later had at least two believing neighbours, so it covers at least two exposed sides and exposes at most two new ones: the count never goes up. A town where everyone believes shows only its outer edge, 4 &times; <span class="js-bn">8</span> = <span class="js-b4">32</span> sides. So you need at least <span class="js-b4">32</span> &divide; 4 = <span class="js-bn">8</span> first believers, and a diagonal of <span class="js-bn">8</span> does it.</p>
+      <p><strong>The believers always end as rectangles,</strong> no two of them close enough to share a neighbour. If a block had a notch, the household in the notch would have two believing neighbours and would not have stayed out. The page checks both facts on every town it draws; the line under the slider at the top reports them.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-limits">
+  <h2 id="h-limits">What the town leaves out</h2>
+  <p>No real rumour follows this rule. It is a model of things that need help from two sides to start, and its lesson depends on details a real town does not share. Change them and see how much of the story survives.</p>
+  <p class="hint" id="knobLock">These unlock, with the slider, once you have made the first guess at the top of the page: that guess is about the plain town.</p>
+  <div class="knobs">
+    <div class="knob">
+      <label class="slider-label" for="size">Side of the town <output id="sizeOut" for="size">32</output></label>
+      <input id="size" type="range" min="0" max="10" step="1" value="4" disabled>
+    </div>
+    <div class="knob">
+      <span class="lbl" id="needLbl">Neighbours it takes</span>
+      <div class="seg" id="need" role="group" aria-labelledby="needLbl">
+        <button type="button" data-v="1" disabled>one</button><button type="button" data-v="2" class="on" disabled>two</button><button type="button" data-v="3" disabled>three</button><button type="button" data-v="4" disabled>four</button>
+      </div>
+    </div>
+    <div class="knob">
+      <span class="lbl" id="wiringLbl">Who is a neighbour</span>
+      <div class="seg" id="wiring" role="group" aria-labelledby="wiringLbl">
+        <button type="button" data-v="grid" class="on" disabled>the four next door</button><button type="button" data-v="diag" disabled>those and two diagonals</button>
+      </div>
+    </div>
+    <div class="knob">
+      <span class="lbl" id="wrapLbl">Edge of town</span>
+      <div class="seg" id="wrap" role="group" aria-labelledby="wrapLbl">
+        <button type="button" data-v="0" class="on" disabled>has edges</button><button type="button" data-v="1" disabled>wraps round</button>
+      </div>
+    </div>
+    <div class="knob">
+      <label class="slider-label" for="ties">Links rewired into long ties <output id="tiesOut" for="ties">none</output></label>
+      <input id="ties" type="range" min="0" max="7" step="1" value="0" disabled>
+    </div>
+    <div class="knob">
+      <label class="slider-label" for="easy">Households that believe on the first telling <output id="easyOut" for="easy">none</output></label>
+      <input id="easy" type="range" min="0" max="6" step="1" value="0" disabled>
+    </div>
+    <div class="knob">
+      <label class="slider-label" for="never">Households that never believe <output id="neverOut" for="never">none</output></label>
+      <input id="never" type="range" min="0" max="4" step="1" value="0" disabled>
+    </div>
+    <div class="knob knob-wide">
+      <button type="button" class="btn btn-small" id="resetTown" disabled>Back to the plain town</button>
+      <span class="said" id="knobSaid" aria-live="polite"></span>
+    </div>
+  </div>
+  <p class="hint">These change the town at the top of the page and everything measured from it. <em>Tip 200 towns</em> and <em>Measure every size</em> then answer for the changed town; the plain town&rsquo;s long run stays on the size chart in grey.</p>
+
+  <div class="prose">
+    <p><strong>Long ties.</strong> Cut a share of the links and rejoin them at random, so that some neighbours live across town. Every household still has four. <span id="tiesSaid"></span> With every link rewired there is a real tipping point, one that does not shrink away as the town grows: for a large town in which everyone has four neighbours at random it is exactly 1/9 (Balogh and Pittel, 2007). So the headline is a property of the grid. Grids let a block grow one row at a time; random links do not.</p>
+    <p><strong>Easy believers.</strong> Real people are not all alike. <span id="easySaid"></span> In Centola&rsquo;s experiment (2010), 1,528 people in online networks were invited to join a health forum by their network neighbours. A second invitation made joining significantly more likely than the first, which is the grain of truth in this rule. But some joined after one, and under this page&rsquo;s strict rule his single starting member would have convinced nobody.</p>
+    <p><strong>Friends who know each other.</strong> On this grid your neighbours are never each other&rsquo;s neighbours. Add two diagonal links and they are. <span id="diagSaid"></span> Centola measured the same direction in people: the behaviour reached 54% of his clustered networks and 38% of the same networks rewired at random. The strict rule gets the direction right and the size wrong: <span id="nbhdSaid"></span></p>
+    <p><strong>Stubborn households.</strong> A household that never believes is never a first believer and cannot be convinced, so &ldquo;everyone&rdquo; has to become &ldquo;nine in ten of the rest&rdquo;. <span id="neverSaid"></span> The share is still falling at those sizes, but by less at each doubling, and it cannot fall to nothing: on an endless grid with any fixed share of stubborn households, a small enough share of first believers convinces almost nobody (this follows from a theorem of Gravner and McDonald, 1997). So one stubborn household in a hundred is enough to give the rule a threshold that does not shrink away as the town grows, as long ties do. It is a threshold without a cliff: <span id="neverCliffSaid"></span> <span id="neverAllSaid"></span></p>
+    <p><strong>Not modelled at all:</strong> people who stop believing, people who need three tellings while their neighbours need two, and anyone hearing the rumour from outside the town.</p>
+  </div>
+
+  <div class="tablewrap">
+    <table class="results" id="resultsTable">
+      <caption>The long run, made in advance by <code>ensemble.mjs</code>: the share of first believers at which half the towns tip, with the 95% interval for that median. Up to 4,000 towns for each entry.</caption>
+      <thead id="resultsHead"></thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="h-notes">
+  <h2 id="h-notes">Fine print</h2>
+  <details>
+    <summary>How the measuring is done, and what checks it</summary>
+    <div class="prose">
+      <p>Each town has one random number per household, and its households become first believers in order of that number. So raising the slider only ever adds first believers, and each town has one tipping share: the smallest at which everyone ends up believing. The page finds it exactly, to the household, by adding first believers one at a time and letting the rumour settle after each. The median of many towns&rsquo; tipping shares is the share by which half of them have tipped. Its 95% interval comes from the ranks of the sorted values and assumes nothing about their shape.</p>
+      <p>The tests check the simulation four ways. Against exact answers: every one of the 65,536 ways to choose first believers on a 4 &times; 4 town, counted by separate code; the published counts of winning arrangements (OEIS A146971; Shapiro and Stephens, 1991); and 1/9 for the fully rewired town. For convergence: there is no time step, so the checks are that the order of updating changes nothing and that doubling the number of towns moves the median by less than 2%. For what must hold: the exposed sides never rise, believers end as rectangles, more first believers never mean fewer believers. Against measurement: Centola&rsquo;s experiment, which the strict rule fails in size and matches in direction. The README says which claim each check supports.</p>
+      <p>Random numbers come from a seeded generator written in whole-number arithmetic, so a given town is the same on every device. <span id="fingerSaid">Checking this browser&hellip;</span></p>
+    </div>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <div class="prose sources">
+      <p>J. Chalupa, P. L. Leath and G. R. Reich, &ldquo;Bootstrap percolation on a Bethe lattice&rdquo;, <em>J. Phys. C</em> 12 (1979) L31. The model and its name.</p>
+      <p>A. C. D. van Enter, &ldquo;Proof of Straley&rsquo;s argument for bootstrap percolation&rdquo;, <em>J. Stat. Phys.</em> 48 (1987) 943&ndash;945. No tipping point on the endless grid.</p>
+      <p>M. Aizenman and J. L. Lebowitz, &ldquo;Metastability effects in bootstrap percolation&rdquo;, <em>J. Phys. A</em> 21 (1988) 3801&ndash;3813. The 1/ln scaling.</p>
+      <p>J. Adler, D. Stauffer and A. Aharony, &ldquo;Comparison of bootstrap percolation models&rdquo;, <em>J. Phys. A</em> 22 (1989) L297&ndash;L301. The simulations, as quoted by Holroyd.</p>
+      <p>L. Shapiro and A. B. Stephens, &ldquo;Bootstrap percolation, the Schr&ouml;der numbers, and the <em>N</em>-kings problem&rdquo;, <em>SIAM J. Discrete Math.</em> 4 (1991) 275&ndash;280.</p>
+      <p>J. Gravner and E. McDonald, &ldquo;Bootstrap percolation in a polluted environment&rdquo;, <em>J. Stat. Phys.</em> 87 (1997) 915&ndash;927, as described in the introduction of J. Gravner and A. E. Holroyd, &ldquo;Polluted bootstrap percolation with threshold two in all dimensions&rdquo; (arXiv:1705.01652, 2017). Households that never believe.</p>
+      <p>A. E. Holroyd, &ldquo;Sharp metastability threshold for two-dimensional bootstrap percolation&rdquo;, <em>Probab. Theory Relat. Fields</em> 125 (2003) 195&ndash;224.</p>
+      <p>J. Balogh and B. G. Pittel, &ldquo;Bootstrap percolation on the random regular graph&rdquo;, <em>Random Struct. Algorithms</em> 30 (2007) 257&ndash;286.</p>
+      <p>J. Gravner and A. E. Holroyd, &ldquo;Slow convergence in bootstrap percolation&rdquo;, <em>Ann. Appl. Probab.</em> 18 (2008) 909&ndash;928.</p>
+      <p>D. Centola and M. Macy, &ldquo;Complex contagions and the weakness of long ties&rdquo;, <em>Am. J. Sociol.</em> 113 (2007) 702&ndash;734.</p>
+      <p>D. Centola, &ldquo;The spread of behavior in an online social network experiment&rdquo;, <em>Science</em> 329 (2010) 1194&ndash;1197.</p>
+      <p>S. Maslov and K. Sneppen, &ldquo;Specificity and stability in topology of protein networks&rdquo;, <em>Science</em> 296 (2002) 910, as cited by Centola. The rewiring that keeps everyone&rsquo;s number of neighbours.</p>
+      <p>OEIS A146971 (J. Tromp, 2008): the number of ways <em>n</em> first believers can convince an <em>n</em> &times; <em>n</em> town.</p>
+    </div>
+  </details>
+</section>
+
+</main>
+
+<footer>
+  <p>Idea 77 in the <a href="../../index.html">Idea Bank</a>. Nothing is stored or sent. The town, the rumour and everyone in it are invented.</p>
+</footer>
+
+<script src="twicetold.js"></script>
+<script src="results.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
