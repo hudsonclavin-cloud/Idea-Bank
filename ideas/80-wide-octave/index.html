@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Octave That Isn't Two</title>
+<meta name="description" content="Two strings an octave apart. Slide the upper one until the beating stops, and it stops somewhere other than 2:1. The place is calculated; whether it sounds right is yours to hear.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <p class="kicker">Something to hear &middot; sound starts only when you press play, quietly</p>
+  <h1>The Octave That Isn&rsquo;t Two</h1>
+  <p class="lede">Play two strings an octave apart and, if their pitches are in the ratio 2:1 exactly, they can still beat. A real string is stiff, so its upper partials sit a little sharp. Slide the upper string until the slow wobble stops: it stops somewhere wider than 2:1. With more partials each pair of partials stops in its own place, so for two equally stiff strings no single setting quiets them all.</p>
+  <p class="lede small">Everything you can hear here is also drawn, so the page works with the sound off.</p>
+</header>
+
+<div class="stopbar" id="stopbar" hidden>
+  <button id="stopAll" type="button" class="btn btn-stop">Stop all sound</button>
+</div>
+
+<main>
+<section class="panel" aria-labelledby="h-bench">
+  <h2 id="h-bench">The bench</h2>
+  <ol class="try">
+    <li>Press <em>Play both strings</em> with the settings as they are, at the pure 2:1 (0 cents). The pair of partials near 520 Hz beats about 1.6 times a second.</li>
+    <li>Slide the upper string up, or press <em>Silence pair 1</em>. The beat slows and, near +5.2 cents, stops. A cent is a hundredth of a semitone.</li>
+    <li>Go on past it and the beat comes back. Then choose 8 partials: pair 1 can still be silenced, but pairs 2, 3 and 4 beat faster, and each goes quiet somewhere else.</li>
+    <li>That was with two equally stiff strings. Now set <em>Upper string is</em> to <em>four times as stiff</em>: in this model every pair goes quiet in the same place, so one press of the jump button silences all four. I did not check how much stiffer a real string an octave up is, so this is a fact about the model, not about a piano.</li>
+  </ol>
+  <div class="modes" role="group" aria-label="Mode">
+    <button id="modeFree" type="button" class="btn mode on" aria-pressed="true">Free bench</button>
+    <button id="modeMyst" type="button" class="btn mode" aria-pressed="false">Mystery string</button>
+  </div>
+
+  <div class="grid-controls" id="stringControls">
+    <label class="field">Lower note
+      <select id="note"></select>
+    </label>
+    <label class="field">Partials per string
+      <select id="nparts">
+        <option value="2" selected>2 (one pair can beat)</option>
+        <option value="4">4 (two pairs)</option>
+        <option value="8">8 (four pairs)</option>
+      </select>
+    </label>
+    <label class="field">Upper string is
+      <select id="stiffRatio">
+        <option value="1" selected>as stiff as the lower</option>
+        <option value="2">twice as stiff</option>
+        <option value="4">four times as stiff</option>
+      </select>
+    </label>
+    <div class="field wide">
+      <label for="bval">Stiffness B <output id="bOut" for="bval">20</output> &times; 10<sup>&minus;4</sup></label>
+      <input id="bval" type="range" min="0" max="100" step="1" value="20">
+      <span class="hint" id="bHint"></span>
+    </div>
+  </div>
+
+  <div class="playrow">
+    <button id="play" type="button" class="btn btn-primary" aria-pressed="false">Play both strings</button>
+    <label class="check"><input id="lowOn" type="checkbox" checked> lower</label>
+    <label class="check"><input id="upOn" type="checkbox" checked> upper</label>
+    <div class="vol">
+      <label for="vol">Volume <output id="volOut" for="vol">50</output></label>
+      <input id="vol" type="range" min="0" max="100" step="1" value="50">
+    </div>
+  </div>
+  <p class="hint">Volume starts low and is capped. Turn it up slowly. Phone speakers play 100&ndash;500 Hz notes thinly; headphones show the beats best.</p>
+
+  <div class="offset">
+    <label for="cents" class="offset-label">Upper string sits <output id="centsOut" for="cents">+0.0</output> cents above a pure 2:1</label>
+    <input id="cents" type="range" min="-20" max="60" step="0.1" value="0">
+    <div class="nudges" role="group" aria-label="Nudge the upper string">
+      <button type="button" class="btn small" data-nudge="-1">&minus;1</button>
+      <button type="button" class="btn small" data-nudge="-0.1">&minus;0.1</button>
+      <button type="button" class="btn small" data-nudge="0.1">+0.1</button>
+      <button type="button" class="btn small" data-nudge="1">+1</button>
+      <button type="button" class="btn small" id="snapPure">Pure 2:1</button>
+    </div>
+    <div class="snaps" id="snaps" aria-label="Jump to the place a pair stops beating"></div>
+  </div>
+
+  <div id="mystPanel" class="myst" hidden>
+    <p><strong>Mystery string.</strong> Its stiffness is hidden and it has two partials per string, so exactly one pair can beat. Slide the upper string until the beating stops, then lock it in. Nothing tells you where you are except the beats.</p>
+    <label class="check"><input id="hidePic" type="checkbox"> Hide the beat picture (tune by ear only)</label>
+    <div class="row">
+      <button id="lockIn" type="button" class="btn btn-primary">Lock it in</button>
+      <button id="newMyst" type="button" class="btn">New mystery string</button>
+    </div>
+    <p class="result" id="mystResult" aria-live="polite"></p>
+    <p class="hint" id="mystStats"></p>
+  </div>
+
+  <div id="picture">
+    <h3>What the ear gets: one beat curve per pair of partials</h3>
+    <p class="hint">Each curve is the loudness of one pair over three seconds. A flat line is a pair that is not beating. A curve that rises and falls is a beat, and the number of rises per second is the beat rate.</p>
+    <div id="beatRows"></div>
+    <div id="nullStrip"></div>
+    <div id="pairTable" class="table-wrap"></div>
+    <p class="readout" id="benchReadout" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-sine">
+  <h2 id="h-sine">The part you cannot calculate</h2>
+  <p>Now pure sine tones, one after the other. A sine has no partials, so there is nothing to beat and no right answer: the string argument is gone. Slide the second tone until it sounds like the same note an octave up, then press <em>That is an octave</em>. Do it a few times. People are reported to choose octaves that are, on average, wider than 2:1 even for pure tones, which no stiff string can explain, so what you get is your own.</p>
+  <div class="grid-controls">
+    <label class="field">Lower tone
+      <select id="sineBase">
+        <option value="220">220 Hz</option>
+        <option value="440" selected>440 Hz</option>
+        <option value="880">880 Hz</option>
+      </select>
+    </label>
+    <label class="check pad"><input id="autoPlay" type="checkbox" checked> Replay after each change</label>
+  </div>
+  <p class="hint" id="replayState" aria-live="polite">Replay is off: nothing in this section plays until you press <em>Play the pair</em>.</p>
+  <div class="row"><button id="replayOff" type="button" class="btn small" hidden>Turn replay off</button></div>
+  <div class="offset">
+    <label for="sCents" class="offset-label">Second tone sits <output id="sCentsOut" for="sCents">+0.0</output> cents above 2:1</label>
+    <input id="sCents" type="range" min="-30" max="50" step="0.5" value="0">
+    <div class="nudges" role="group" aria-label="Nudge the second tone">
+      <button type="button" class="btn small" data-snudge="-5">&minus;5</button>
+      <button type="button" class="btn small" data-snudge="-1">&minus;1</button>
+      <button type="button" class="btn small" data-snudge="1">+1</button>
+      <button type="button" class="btn small" data-snudge="5">+5</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="playPair" type="button" class="btn btn-primary">Play the pair</button>
+    <button id="accept" type="button" class="btn">That is an octave</button>
+    <button id="clearSine" type="button" class="btn small">Clear my settings</button>
+  </div>
+  <p class="tones" id="toneNow" aria-live="off"></p>
+  <div id="sineStrip" class="strip"></div>
+  <p class="readout" id="sineStats" aria-live="polite">Your settings will appear here.</p>
+</section>
+
+<section class="panel prose" aria-labelledby="h-proof">
+  <h2 id="h-proof">What is calculated, and what is only heard</h2>
+  <p><strong>Calculated.</strong> Partial <em>n</em> of a string whose lowest partial is <em>F</em> sits at <em>n</em>&thinsp;<em>F</em>&thinsp;&radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)). For an octave, partial 2<em>k</em> of the lower string is paired with partial <em>k</em> of the upper one, and the pair is beat-free when the upper string&rsquo;s lowest partial sits 1200&thinsp;log<sub>2</sub>[s(2<em>k</em>)/s&prime;(<em>k</em>)] cents above 2:1, with s(<em>n</em>) = &radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)) for the lower string and s&prime; the same with the upper string&rsquo;s <em>B</em>. That is about 2600&thinsp;<em>B</em><em>k</em>&sup2; cents for small <em>B</em>, so with two equally stiff strings the nulls of pairs 1, 2, 3 sit near 1&times;, 4&times;, 9&times; the first one. (If the upper string has <em>r</em> times the lower string&rsquo;s <em>B</em>, the nulls rise with <em>k</em> for <em>r</em> below 4, are the same for every pair when <em>r</em> is exactly 4, and fall with <em>k</em> above 4.) The tests render the sound to samples and measure the beat rate and where it stops, with code that knows none of these formulas.</p>
+  <p><strong>Only heard.</strong> Whether the wide octave sounds <em>in tune</em> to you, which of the several nulls a listener should prefer, and whether the sine octave you chose is wide are not calculable here. The strings are additive sine waves with a smooth roll-off, sustained forever: they are not a piano. B is a free knob; the default is larger than a mid-keyboard string&rsquo;s so the beats are easy to hear.</p>
+</section>
+</main>
+<footer class="foot">
+  <p>Stiff-string model: H. Fletcher, <em>Normal vibration frequencies of a stiff piano string</em>, J. Acoust. Soc. Am. 36(1), 203&ndash;209 (1964). Octave enlargement for pure tones: W. D. Ward, <em>Subjective musical pitch</em>, J. Acoust. Soc. Am. 26, 369&ndash;380 (1954). See the README for what I could and could not verify.</p>
+</footer>
+<script src="octave.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

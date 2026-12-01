@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swing Weight</title>
+<meta name="description" content="Printable pendulum wheels with the same size and the same mass. Each is shaped to the moment of inertia of a real moon or planet, so each swings at the pace of its interior.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap">
+  <p class="kicker">Idea Bank no. 78 &middot; printable</p>
+  <h1>Swing Weight</h1>
+  <p class="lede">Printable wheels with the same diameter and the same mass, each cut to the moment of inertia of a real world. Hang them on a knife edge and they swing at different paces: the ones with the heaviest hearts are quickest.</p>
+</header>
+
+<main class="wrap">
+
+<section aria-labelledby="h-set">
+  <h2 id="h-set">1. Choose a set</h2>
+  <p class="note">Every wheel here has the same diameter and the same mass (the volume is solved so they match). The only thing that differs is how the mass is spread, and that spread is the number scientists call <em>C/MR&sup2;</em>: 0.4 for a ball that is the same all through, less for a world with a dense core.</p>
+  <form id="controls" class="controls" onsubmit="return false">
+    <fieldset>
+      <legend>Worlds (up to six)</legend>
+      <div id="bodies" class="chips"></div>
+    </fieldset>
+    <div class="row">
+      <label>Wheel diameter
+        <select id="diam"></select>
+      </label>
+      <label>Knife edge above the centre of mass
+        <select id="pivot"></select>
+      </label>
+      <label>Stand slit width (blade is 3.0 mm)
+        <select id="slit"></select>
+      </label>
+    </div>
+  </form>
+  <p id="set-msg" class="msg" role="status"></p>
+</section>
+
+<section aria-labelledby="h-swing">
+  <h2 id="h-swing">2. Hang them and let go</h2>
+  <p class="note">The prediction for a perfect, frictionless set hung on a knife edge and released together. Each wheel rocks about a point a few millimetres above its centre, so you watch the mark on its rim.</p>
+  <div class="bar">
+    <button id="go" type="button">Release</button>
+    <button id="step" type="button" hidden>Step 0.25 s</button>
+    <button id="reset" type="button">Back to the start</button>
+    <label>Speed
+      <select id="speed"><option value="1">real time</option><option value="0.25" selected>quarter speed</option><option value="0.1">tenth speed</option></select>
+    </label>
+    <label>Start angle
+      <select id="amp"><option>5</option><option>10</option><option selected>15</option><option>20</option></select> &deg;
+    </label>
+  </div>
+  <label class="scrub">Time <output id="tout">0.00 s</output>
+    <input id="tscrub" type="range" min="0" max="12" step="0.01" value="0" aria-label="Time since release, seconds">
+  </label>
+  <canvas id="swing" height="300" role="img" aria-label="The wheels hanging in a row, rocking at slightly different paces"></canvas>
+  <canvas id="traces" height="150" role="img" aria-label="Angle of each wheel against time for the first three seconds"></canvas>
+  <p class="note small">Above: the angle of each wheel for the first three seconds. Below: how many swings each wheel has completed ahead of the slowest one, over twelve seconds.</p>
+  <canvas id="lead" height="150" role="img" aria-label="Swings ahead of the slowest wheel against time"></canvas>
+  <div id="pace" class="table-wrap"></div>
+</section>
+
+<section aria-labelledby="h-look">
+  <h2 id="h-look">3. Look at what you would print</h2>
+  <p class="note">This is the mesh that becomes the STL, drawn from the same triangles. Drag it, or focus it and use the arrow keys.</p>
+  <div class="look">
+    <div>
+      <canvas id="mesh" height="330" tabindex="0" role="img" aria-label="Three dimensional view of the selected wheel. Arrow keys turn it."></canvas>
+      <div class="bar"><label>Wheel <select id="which"></select></label></div>
+    </div>
+    <div id="sections"></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-check">
+  <h2 id="h-check">4. Check it before you print</h2>
+  <div id="checks" class="table-wrap"></div>
+  <div class="bar"><button id="run-ens" type="button">Print 400 imperfect sets</button><span id="ens-note" class="note small"></span></div>
+  <div id="ens" class="table-wrap"></div>
+</section>
+
+<section aria-labelledby="h-print">
+  <h2 id="h-print">5. Print it</h2>
+  <div id="downloads" class="table-wrap"></div>
+  <p class="note">PLA, 0.4 mm nozzle, 0.2 mm layers, <strong>100% infill for the wheels</strong> (their moment of inertia is computed for solid plastic), 3 perimeters, no supports, no brim. Lay each part flat as it comes: wheels flat side down, the blade on its side, stands on their long side. It has <strong>not</strong> been printed.</p>
+</section>
+
+<section aria-labelledby="h-felt">
+  <h2 id="h-felt">What is proved, and what is only felt</h2>
+  <div class="two">
+    <div>
+      <h3>Proved by calculation</h3>
+      <ul>
+        <li>Each wheel's moment of inertia, read off the printed mesh itself, equals the C/MR&sup2; listed for its world (a literature value, taken as given).</li>
+        <li>Every wheel in a set has the same mass and diameter.</li>
+        <li>A heavier heart (smaller C/MR&sup2;) swings faster, in every set the tests try.</li>
+        <li>The ceiling the knife edge rests on sits exactly the chosen height above each wheel's centre of mass, read off the mesh, so the period follows.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Only your hands can say</h3>
+      <ul>
+        <li>Whether the swing is clear enough, after a few turns, to see the order.</li>
+        <li>Whether two wheels of equal weight feel unequal when you rock them in your hand. Moment of inertia is what makes a swung object feel heavy or light, apart from its weight; nobody has tried these wheels. The one study I read the abstract of (wielded rods, not wheels) reports Weber fractions of about 13% to 22%, that is, differences smaller than that may not be felt. Neighbouring wheels here differ by 6% to 10% in C/MR&sup2;, below that range. Wheels two or three places apart differ by 17% to 26% (Ganymede against Mars 16.8%, Earth against the Moon 18.9%, Ganymede against the Moon 26.2%), which by that yardstick is at best borderline, and untested.</li>
+        <li>How long a printed knife edge keeps going before friction wins.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">Nothing here has been printed. The README says which numbers are measurements, which are calculations, and which are assumptions.</p>
+</section>
+</main>
+
+<footer class="wrap small">
+  <p>Idea Bank no. 78. The moment-of-inertia values are literature values, some of them old or derived, and Earth's error bar is my placeholder; sources and what could not be checked are in the README.</p>
+</footer>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cradle Row</title>
+<meta name="description" content="A dice game of bumping stones along a row. Whatever a flick pushes, pushes on: the stone you hit takes over your leftover steps.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <noscript><p>This game needs JavaScript. Nothing leaves your device.</p></noscript>
+  <header>
+    <h1>Cradle Row</h1>
+    <p class="rules"><b>Roll the die, then flick one of your stones that many steps to the right.</b>
+      A stone that bumps another stops dead and hands its leftover steps to the stone it hit, and so on down the row.
+      <b>Whoever's flick sends a stone off the end scores it</b>, whoever it belonged to; first to three wins.</p>
+  </header>
+
+  <section class="board" aria-label="The game">
+    <div class="scorebar">
+      <div class="side" id="scoreYou"><span class="who">You</span><span class="pips" id="pipsYou" aria-hidden="true"></span><span class="sr" id="srYou"></span></div>
+      <div class="die" id="die"><span class="dl">roll</span><span class="dv" id="dieVal">–</span></div>
+      <div class="side right" id="scoreCpu"><span class="who">Computer</span><span class="pips" id="pipsCpu" aria-hidden="true"></span><span class="sr" id="srCpu"></span></div>
+    </div>
+
+    <div class="trackwrap">
+      <div class="track" id="track" role="group" aria-label="The row, twelve cells, stones move to the right"></div>
+      <div class="edge" aria-hidden="true">edge</div>
+    </div>
+
+    <div class="ghostwrap" id="ghostwrap" hidden>
+      <div class="ghostrow" id="ghost" aria-hidden="true"></div>
+      <p class="ghostnote">Ghost view. Shift every stone left by the number of stones behind it, and the stones stop blocking each other: a flick is one ghost hopping that many cells and passing straight through the rest.</p>
+    </div>
+
+    <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
+    <p class="hint" id="hint">Tap one of your stones to flick it. Keyboard: arrow keys pick a stone, Enter flicks it.</p>
+  </section>
+
+  <section class="controls" aria-label="Options">
+    <label>I play <select id="seat"><option value="0">first</option><option value="1">second</option></select></label>
+    <label>Computer <select id="level">
+      <option value="random">plays at random</option>
+      <option value="greedy" selected>grabs points</option>
+      <option value="careful">grabs points, avoids gifts</option>
+      <option value="perfect">plays perfectly</option>
+    </select></label>
+    <label class="chk"><input type="checkbox" id="odds"> show true odds</label>
+    <label class="chk"><input type="checkbox" id="ghostToggle"> ghost view</label>
+    <button type="button" id="newGame">New game</button>
+  </section>
+
+  <section class="review" id="review" hidden aria-live="polite"></section>
+
+  <section class="log" aria-label="What has happened">
+    <h2>The game so far</h2>
+    <ol id="log"></ol>
+  </section>
+
+  <details class="why">
+    <summary>What is underneath</summary>
+    <p>Stones that can't pass each other and hand their motion on are the beads of a Newton's cradle. Count how many stones sit behind each one and subtract that from its cell. In those shifted coordinates the beads <i>do</i> pass through each other: a flick is one point hopping the rolled distance. Every claim in the README that a computer checked is about that picture, or about the exact odds below.</p>
+    <p id="facts"></p>
+    <p class="small">The dice are seeded: <span id="seedNote"></span> Nothing here uses the network.</p>
+  </details>
+</main>
+<script src="cradle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

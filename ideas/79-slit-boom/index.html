@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Slit Boom</title>
+<meta name="description" content="A printable kit: a closed tube and a slit tube, the way some deployable booms are slit to be coiled. Textbook torsion theory says the slit costs the default tube 99.7% of its twist stiffness; the page shows where that is true and where it is not.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#bench">Skip to the bench</a>
+<header class="masthead">
+  <p class="kicker">Idea Bank · 79 · printable structure</p>
+  <h1>The Slit Boom</h1>
+  <p class="tagline">Some real deployable booms are slit tubes, because a slit lets them flatten and coil. In the textbook formula a slit leaves the default tube here 0.3% of its twist stiffness. It only approaches that when it is many times longer than a length λ, about 3 R²/t. At 150 mm this one is half a λ long and keeps 4%; glue a cap on its free end and it keeps 15%. Those two are beam theory; a shell-element check of the same tube gives 3.8% and 12.7%.</p>
+</header>
+
+<main>
+<section class="bench" id="bench" aria-labelledby="h-bench">
+  <h2 id="h-bench">Twist bench</h2>
+  <p class="lede">Four tubes of the same radius, wall and length, each twisted at the top by the same torque; three stand in a flange. The stripes show how the twist is spread along the length. The three slit rows with a flange are beam-theory values (Vlasov). A shell-element check of the default tube puts its capped row at 0.87 of the beam value, its bare top at 0.96 and its hand grip at 0.89, and puts shorter tubes with a narrow slit lower, down to 0.13 in the settings tried; the table marks those rows "at most".</p>
+  <figure class="stage">
+    <svg id="bench-svg" role="img" aria-labelledby="bench-title bench-desc" viewBox="0 0 840 410" preserveAspectRatio="xMidYMid meet">
+      <title id="bench-title">Four tubes twisted by the same torque</title>
+      <desc id="bench-desc">A closed tube, a slit tube with both ends free to warp, a slit tube rooted in a flange with a bare top, and the same slit tube with a cap on top. The twist of each is drawn as a helical stripe.</desc>
+    </svg>
+  </figure>
+  <div class="control wide">
+    <label for="mag">Draw the twist magnified by
+      <select id="mag"><option value="1" selected>1 (true size)</option><option value="10">10</option><option value="100">100</option></select></label>
+  </div>
+  <div class="control wide">
+    <label for="torque">Torque on the top <output id="o-torque">300 N·mm</output></label>
+    <input id="torque" type="range" min="0" max="1500" step="10" value="300">
+  </div>
+  <table class="read" aria-live="polite">
+    <caption class="sr">Stiffness and twist for the current torque</caption>
+    <thead><tr><th scope="col">Tube</th><th scope="col">Stiffness, N·m per radian</th><th scope="col">Twist at this torque</th><th scope="col">Share of the closed tube</th></tr></thead>
+    <tbody id="read-body"></tbody>
+  </table>
+  <p class="note" id="range-note" aria-live="polite"></p>
+</section>
+
+<section class="params" aria-labelledby="h-params">
+  <h2 id="h-params">Make the kit</h2>
+  <div class="grid">
+    <div class="control"><label for="R">Radius to the middle of the wall <output id="o-R"></output></label><input id="R" type="range" min="8" max="16" step="0.5"></div>
+    <div class="control"><label for="t">Wall thickness <output id="o-t"></output></label><input id="t" type="range" min="0.85" max="1.6" step="0.05"></div>
+    <div class="control"><label for="L">Length above the flange <output id="o-L"></output></label><input id="L" type="range" min="40" max="160" step="5"></div>
+    <div class="control"><label for="g">Slit gap, inside surface <output id="o-g"></output></label><input id="g" type="range" min="1.2" max="30" step="0.1"></div>
+    <div class="control"><label for="E">Young's modulus of the plastic <output id="o-E"></output></label><input id="E" type="range" min="1500" max="4500" step="100"></div>
+  </div>
+  <div class="buttons">
+    <button type="button" id="dl">Download the kit (STL)</button>
+    <button type="button" id="reset" class="quiet">Reset to the defaults</button>
+    <button type="button" id="audit" class="quiet">Check the mesh against the formulas</button>
+  </div>
+  <p class="note" id="geom-note" aria-live="polite"></p>
+  <div id="audit-out" class="audit" aria-live="polite"></div>
+</section>
+
+<section class="chart" aria-labelledby="h-chart">
+  <h2 id="h-chart">Why length decides</h2>
+  <p class="lede">Twist stiffness of the slit tube as a share of the closed tube's, against length, on log axes. The flat line is the textbook slit-tube answer. The tube only approaches it when it is several times longer than the length λ; the shaded band is the range of the length slider. The curves are beam theory, which is too stiff for tubes that are short for their radius.</p>
+  <figure class="stage"><svg id="chart-svg" role="img" aria-labelledby="chart-title" viewBox="0 0 840 340" preserveAspectRatio="xMidYMid meet"><title id="chart-title">Slit-tube twist stiffness as a share of the closed tube's, against length</title></svg></figure>
+  <ul class="key" aria-label="Key">
+    <li><span class="sw s-free"></span>both ends free to warp (textbook)</li>
+    <li><span class="sw s-cant"></span>root in a flange, bare top</li>
+    <li><span class="sw s-cap"></span>root in a flange, cap on top</li>
+  </ul>
+</section>
+
+<section class="print" aria-labelledby="h-print">
+  <h2 id="h-print">What to print</h2>
+  <p>Three parts, no supports: a closed tube on a flange, a slit tube on a flange, and a cap that slips over the top of either. Glue the cap on. Clamp each flange to a table edge, or hold it, and twist the top.</p>
+  <p class="warn">This kit has not been printed. The numbers above are beam theory, not measurements.</p>
+</section>
+</main>
+<footer><p>Idea Bank · 79. Every number on this page is computed in your browser from the parameters above. Nothing is sent anywhere.</p></footer>
+<script src="boom.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
