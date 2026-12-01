@@ -29,7 +29,8 @@
  *
  * WHAT DIFFERS BETWEEN THE PLANETS OF ONE RUN OF MANY. Two seeded numbers, not one: the starting
  * angle of the long axis (uniform over the whole turn) and the starting spin, uniform within
- * ± jitter/2 of the chosen value (DEFAULTS.jitter = 0.02, so ± 0.01 turns per orbit, under 1 %).
+ * ± jitter/2 of the chosen value (DEFAULTS.jitter = 0.02, so ± 0.01 turns per orbit whatever the
+ * value chosen: 0.6 % of Mercury's 1.75, 4 % of the slow-spin preset's 0.25).
  * The spread in spin is there on purpose. With every planet at exactly the same spin the Mercurys
  * that are caught fill nine bands of starting angle, and the share caught depends on the exact
  * spin (README, sections Q and U); the slow-tide formula describes planets whose phase on arrival
@@ -374,10 +375,11 @@
    * the settings the page opens with: the SHARE of planets with each ending and, for all but about
    * one planet in three hundred, WHICH planets. Linear at the faster-spin and slow-spin presets:
    * the share only. Constant-Q: the share only. Where only the share is converged, a finer step
-   * catches a different set of planets. Under constant-Q the sign switch leaves an error in the
-   * orbit-averaged torque that is small but adds up, over the whole approach, to more than the
-   * width of the band of arrival phases that is caught; why the two linear presets do the same
-   * is not established.
+   * catches a different set of planets. For constant-Q the README puts this down to the sign
+   * switch, which leaves a small error in the orbit-averaged torque that adds up over the approach
+   * to more than the width of the band of arrival phases that is caught. That is an account, not
+   * a measurement, and it cannot cover the two linear presets, which have no sign switch; why they
+   * do the same is not established.
    */
   function stepsPerOrbit(e, law) {
     const n = e <= 0.26 ? 32 : e <= 0.34 ? 48 : 64;

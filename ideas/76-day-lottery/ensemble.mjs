@@ -414,6 +414,9 @@ if (on('X')) {
       const ly = y.kind === 'locked';
       ha += lx; hb += ly; both += lx && ly && x.key === y.key;
     }
-    console.log(`  ${label}: ${base} against ${4 * base} steps per orbit: same ending for ${same} of 300; held by a resonance ${ha} and ${hb}, the same planet held at the same resonance in both ${both}; longest run followed ${Math.max(...a.outcomes.map((o) => o.orbits))} orbits | ${Math.round((Date.now() - t0) / 1000)} s`);
+    // The orbit at which each held planet was confirmed held (the length of its approach, as the run measures it), and the longest run, which belongs to planets that are never caught.
+    const heldAt = a.outcomes.filter((o) => o.kind === 'locked').map((o) => o.orbits).sort((u, v) => u - v);
+    const median = heldAt.length ? heldAt[Math.floor(heldAt.length / 2)] : null;
+    console.log(`  ${label}: ${base} against ${4 * base} steps per orbit: same ending for ${same} of 300; held by a resonance ${ha} and ${hb}, the same planet held at the same resonance in both ${both}; held planets confirmed held by orbit ${heldAt.length ? heldAt[0] + ' to ' + heldAt[heldAt.length - 1] + ', median ' + median : 'none'}; longest run followed ${Math.max(...a.outcomes.map((o) => o.orbits))} orbits | ${Math.round((Date.now() - t0) / 1000)} s`);
   }
 }

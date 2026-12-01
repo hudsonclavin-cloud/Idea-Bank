@@ -1,8 +1,9 @@
-// What the independent review and the second revision changed, pinned (see the README's revision
-// note). From the repo root:
-//   node --test ideas/76-day-lottery/review.test.mjs        (about a minute)
-// The first six tests fail on the version the reviewer read; the last three (section 5) fail on
-// the first revision. Seeds are fixed, so nothing here is flaky.
+// What the independent review and the second and third revisions changed, pinned (see the README's
+// revision note). From the repo root:
+//   node --test ideas/76-day-lottery/review.test.mjs        (about 70 s)
+// The first six tests fail on the version the reviewer read; the three of section 5 fail on the
+// first revision; test 4b (section 4b) is the third revision's. Seeds are fixed, so nothing here
+// is flaky.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -66,7 +67,9 @@ test('two seeded numbers differ between the planets of a run, not one, and the p
   assert.ok(!/If the starting angle decided the ending in any simple way/.test(html), 'old stripes caption');
   assert.match(html, /each starting spin is within 0\.01 turns per orbit of the one set/);
   // two planets can differ by 0.02, which is over one per cent of 1.75: no percentage is claimed
-  assert.ok(!/under one per cent/.test(html) && !/under one per cent in how fast/.test(readme));
+  // (the Revision note quotes the old phrase as the thing it corrected, so only the text before it is checked)
+  const beforeNote = readme.slice(0, readme.indexOf('## Revision note'));
+  assert.ok(!/under (one per cent|1 ?%)/i.test(html) && !/under (one per cent|1 ?%)/i.test(beforeNote) && !/under 1 ?%/.test(model));
   assert.match(html, /Two things differ between the planets, not one/);
   assert.match(html, /id="sameSpin"/);
   assert.match(app, /small spread in starting spin/);
@@ -246,7 +249,7 @@ test('at the "Mercury from a faster spin" preset the linear law does not settle 
   }
   log(`README: faster-spin preset, ${n} planets, seed 31, 32 against 128 steps per orbit: same ending for ${same}; held by a resonance ${ha} and ${hb}, the same planet at the same resonance ${both}`);
   assert.ok(same <= n - 3, `${same} of ${n} endings the same: not converged planet by planet`);
-  assert.ok(ha >= 1 && hb >= 1 && both < Math.min(ha, hb), 'most planets held at one step are not held at the other');
+  assert.ok(ha >= 1 && hb >= 1 && both <= 0.5 * Math.min(ha, hb), 'most planets held at one step are not held at the other');
   const readme = read('README.md');
   const html = read('index.html');
   // the claim is limited to where it was tested, in the README, the page and the model's comment
@@ -254,6 +257,8 @@ test('at the "Mercury from a faster spin" preset the linear law does not settle 
   assert.match(readme, /At the settings the page opens with, the time step settles which planets are caught under the linear law/);
   assert.match(readme, /At two of the other presets the time step does not settle which planets are caught under the linear law either/);
   assert.match(readme, /243 and 262 of 300 endings the same/);
+  assert.match(readme, /the length of the approach does not account for it/);
+  assert.ok(!/which fits that account/.test(readme), 'the longest run is not the approach');
   assert.ok(!/What the time step settles differs between the two tide laws/.test(html));
   assert.match(html, /under the linear law at the &ldquo;Mercury from a faster spin&rdquo; and &ldquo;Mercury from a slow spin&rdquo; settings/);
   assert.match(read('model.js'), /Linear at the faster-spin and slow-spin presets:\s*\n?\s*\*?\s*the share only/);
@@ -261,6 +266,9 @@ test('at the "Mercury from a faster spin" preset the linear law does not settle 
   const out = read('ensemble-output.txt');
   assert.match(out, /preset "Mercury from a faster spin" \(kappa=2\.5e-6, from 2\.25\): 32 against 128 steps per orbit: same ending for 243 of 300; held by a resonance 27 and 34, the same planet held at the same resonance in both 2;/);
   assert.match(out, /preset "Mercury from a slow spin" \(kappa=1e-5, from 0\.25\): 32 against 128 steps per orbit: same ending for 262 of 300; held by a resonance 19 and 23, the same planet held at the same resonance in both 2;/);
+  // the length of the approach (the orbit at which held planets were confirmed held) does not separate the presets that fail from those that converge
+  assert.match(out, /Mercury from a faster spin[^\n]*median 63221;/);
+  assert.match(out, /Mercury from a slow spin[^\n]*median 15762;/);
   assert.match(out, /preset "more stretched orbit" \(e=0\.28\): 48 against 192 steps per orbit: same ending for 300 of 300;/);
   assert.match(out, /preset "nearly round orbit" \(e=0\.02\): 32 against 128 steps per orbit: same ending for 299 of 300;/);
 });
