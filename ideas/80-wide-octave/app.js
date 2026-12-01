@@ -66,14 +66,14 @@
       bus.connect(master); master.connect(clip); clip.connect(ctx.destination);
       A.ctx = ctx; A.master = master; A.bus = bus;
       for (let s = 0; s < 2; s++) {
-        const str = { gain: ctx.createGain(), osc: [], pg: [] };
+        const str = { gain: ctx.createGain(), osc: [], pg: [], quiet: [] };
         str.gain.gain.value = 0;
         str.gain.connect(bus);
         for (let i = 0; i < MAXP; i++) {
           const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 100;
           const g = ctx.createGain(); g.gain.value = 0;
           o.connect(g); g.connect(str.gain); o.start();
-          str.osc.push(o); str.pg.push(g);
+          str.osc.push(o); str.pg.push(g); str.quiet.push(-Infinity);
         }
         A.strings.push(str);
       }
@@ -83,7 +83,12 @@
   }
   function resumeAudio() { try { if (A.ctx && A.ctx.state === 'suspended') { const p = A.ctx.resume(); if (p && p.catch) p.catch(function () {}); } } catch (e) { /* ignore */ } }
 
-  /* push the current spec to the oscillators with slow ramps */
+  /* push the current spec to the oscillators with slow ramps.
+   * A partial that has been inaudible for at least half a second (never used, or switched off long enough
+   * ago to have decayed to nothing) first has its frequency set straight to the target, so that it does not
+   * glide up from an old value while its gain rises: that glide was an audible sweep at every start. The
+   * gains still only ever move by slow setTargetAtTime. */
+  const QUIET_JUMP = 0.5;
   function syncVoices() {
     if (!A.ctx) return;
     const now = A.ctx.currentTime, tc = S.minTimeConstant;
@@ -92,9 +97,13 @@
     const on = [state.mode === 'myst' ? true : state.lowerOn, state.mode === 'myst' ? true : state.upperOn];
     for (let s = 0; s < 2; s++) {
       const str = A.strings[s];
-      str.gain.gain.setTargetAtTime(state.playing && on[s] ? 1 : 0, now, 0.06);
+      const wanted = state.playing && on[s];
       for (let i = 0; i < MAXP; i++) {
         const p = lists[s][i];
+        if (p && wanted) {
+          if (str.quiet[i] !== null && now - str.quiet[i] >= QUIET_JUMP) str.osc[i].frequency.value = p.freq;
+          str.quiet[i] = null;
+        } else if (str.quiet[i] === null) str.quiet[i] = now;
         if (p) {
           str.osc[i].frequency.setTargetAtTime(p.freq, now, tc);
           str.pg[i].gain.setTargetAtTime(p.amp, now, tc);
@@ -102,6 +111,7 @@
           str.pg[i].gain.setTargetAtTime(0, now, tc);
         }
       }
+      str.gain.gain.setTargetAtTime(wanted ? 1 : 0, now, 0.06);   // after the jumps: the string is still silent while they happen
     }
   }
   function onMaster() {
@@ -123,7 +133,7 @@
     clearTimeout(A.pairTimer);
     setToneHighlight(0);
   }
-  function stopAll() { A.armed = false; clearTimeout(A.trailing); A.trailing = null; stopBench(); stopPair(); updateStopbar(); }
+  function stopAll() { A.armed = false; clearTimeout(A.trailing); A.trailing = null; stopBench(); stopPair(); updateStopbar(); updateReplayUi(); }
   function updateStopbar() { $('stopbar').hidden = !(state.playing || A.pair); }
 
   function updatePlayUi() {
@@ -135,6 +145,7 @@
   }
 
   function togglePlay() {
+    A.armed = false; clearTimeout(A.trailing); A.trailing = null; updateReplayUi();   // attention has moved to the bench
     if (state.playing) { stopBench(); return; }
     if (!ensureAudio()) { $('benchReadout').textContent = 'This browser has no Web Audio, so there is nothing to play. The curves and the table still show every beat.'; return; }
     stopPair();
@@ -168,7 +179,15 @@
     updateStopbar();
   }
   /* from a play button: starts the sound and arms "play after each change" */
-  function playPairPressed() { A.armed = true; playPair(); }
+  function playPairPressed() { A.armed = true; updateReplayUi(); playPair(); }
+  /* the replay state is always said in words, with a way to turn it off, because the sound itself stops after 2.35 s */
+  function updateReplayUi() {
+    const on = A.armed && $('autoPlay').checked;
+    $('replayState').textContent = on
+      ? 'Replay is on: moving the slider, a nudge or the lower-tone choice plays the pair again.'
+      : 'Replay is off: nothing in this section plays until you press Play the pair.';
+    $('replayOff').hidden = !on;
+  }
   /* from a slider, nudge or select: replays only once the pair has been played on purpose and not stopped since */
   function replayIfArmed() { if (A.armed && $('autoPlay').checked) playPair(); }
   function playPair() {
@@ -182,8 +201,17 @@
   }
 
   /* ---------- the picture ---------- */
-  function envPath(pr) {
-    const W_ = 600, top = 8, bot = 56, n = 900;
+  /* Every plot is drawn in a viewBox as wide as the box it sits in, so that its text is drawn at its own
+   * size (12 px) on a phone as on a desktop, instead of being shrunk with the drawing. */
+  const FALLBACK_W = 600;
+  function plotWidth(id) {
+    const el = $(id);
+    const w = el ? el.clientWidth : 0;
+    return w >= 240 ? Math.min(Math.round(w), 900) : FALLBACK_W;
+  }
+  let benchW = FALLBACK_W, sineW = FALLBACK_W;
+  function envPath(pr, W_) {
+    const top = 8, bot = 56, n = 900;
     const hi = pr.ampA + pr.ampB;
     let d = '';
     for (let i = 0; i <= n; i++) {
@@ -193,15 +221,21 @@
     }
     return d;
   }
-  function plotSvg(pr, still, idx) {
+  function plotSvg(pr, still, idx, W_) {
     let grid = '';
     for (let s = 0; s <= PLOT_SECONDS; s++) {
-      const x = 600 * s / PLOT_SECONDS;
-      grid += '<line class="grid" x1="' + x + '" y1="4" x2="' + x + '" y2="60"/><text x="' + Math.min(Math.max(x, 12), 588) + '" y="72" text-anchor="' + (s === 0 ? 'start' : s === PLOT_SECONDS ? 'end' : 'middle') + '">' + s + ' s</text>';
+      const x = W_ * s / PLOT_SECONDS;
+      grid += '<line class="grid" x1="' + x + '" y1="4" x2="' + x + '" y2="60"/><text x="' + x + '" y="74" text-anchor="' + (s === 0 ? 'start' : s === PLOT_SECONDS ? 'end' : 'middle') + '">' + s + ' s</text>';
     }
-    return '<svg class="plot" viewBox="0 0 600 78" role="img" aria-label="Loudness of pair ' + pr.k + ' over three seconds: ' + (still ? 'steady' : 'rising and falling ' + pr.hz.toFixed(2) + ' times a second') + '">' +
-      grid + '<path class="curve' + (still ? ' still' : '') + '" d="' + envPath(pr) + '"/>' +
+    return '<svg class="plot" viewBox="0 0 ' + W_ + ' 80" role="img" aria-label="Loudness of pair ' + pr.k + ' over three seconds: ' + (still ? 'steady' : 'rising and falling ' + pr.hz.toFixed(2) + ' times a second') + '">' +
+      grid + '<path class="curve' + (still ? ' still' : '') + '" d="' + envPath(pr, W_) + '"/>' +
       '<line class="cursor" data-cursor="' + idx + '" x1="0" y1="4" x2="0" y2="60" visibility="hidden"/></svg>';
+  }
+  /* Pair numbers as text: 1 / 1,2 / 1-3 (a run of three or more is a range). */
+  function pairLabel(ks) {
+    ks = ks.slice().sort(function (a, b) { return a - b; });
+    if (ks.length >= 3 && ks[ks.length - 1] - ks[0] === ks.length - 1) return ks[0] + '–' + ks[ks.length - 1];
+    return ks.join(',');
   }
 
   function renderPicture() {
@@ -209,6 +243,7 @@
     const prs = W.pairs(sp);
     const hidden = state.mode === 'myst' && !state.locked;     // numbers that would give the answer away
     const hidePic = state.mode === 'myst' && !state.locked && $('hidePic').checked;
+    benchW = plotWidth('picture');
     let rows = '';
     if (hidePic) {
       rows = '<p class="hint">The picture is hidden. Tune by ear, then lock it in.</p>';
@@ -216,7 +251,7 @@
       prs.forEach(function (pr, i) {
         const still = pr.hz < 0.02;
         rows += '<div class="beat-row"><p class="beat-cap">Pair ' + pr.k + ': partial ' + pr.a + ' of the lower string against partial ' + pr.b +
-          ' of the upper' + (hidden ? '' : ' (' + pr.fa.toFixed(1) + ' and ' + pr.fb.toFixed(1) + ' Hz)') + '. <b>' + fmtRate(pr.hz) + '</b></p>' + plotSvg(pr, still, i) + '</div>';
+          ' of the upper' + (hidden ? '' : ' (' + pr.fa.toFixed(1) + ' and ' + pr.fb.toFixed(1) + ' Hz)') + '. <b>' + fmtRate(pr.hz) + '</b></p>' + plotSvg(pr, still, i, benchW) + '</div>';
       });
     }
     $('beatRows').innerHTML = rows;
@@ -226,21 +261,42 @@
     if (hidden) { strip.innerHTML = ''; table.innerHTML = ''; snaps.innerHTML = ''; }
     else {
       const B1 = sp.B, B2 = W.clamp(sp.B * sp.stiffRatio, 0, 0.05);
-      const lo = -20, hi = 60, X = function (c) { return 20 + (c - lo) / (hi - lo) * 560; };
-      let svg = '<svg class="plot" viewBox="0 0 600 84" role="img" aria-label="A cents axis from minus 20 to plus 60. Each marked tick is where one pair of partials stops beating; the thick line is where the upper string is now.">';
-      for (let c = lo; c <= hi; c += 10) svg += '<line class="grid" x1="' + X(c) + '" y1="18" x2="' + X(c) + '" y2="58"/><text x="' + X(c) + '" y="74" text-anchor="middle">' + (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '</text>';
+      const lo = -20, hi = 60, X = function (c) { return 20 + (c - lo) / (hi - lo) * (benchW - 40); };
+      let svg = '<svg class="plot" viewBox="0 0 ' + benchW + ' 96" role="img" aria-label="A cents axis from minus 20 to plus 60. Each marked tick is where one or more pairs of partials stop beating, numbered underneath; the thick line is where the upper string is now.">';
+      for (let c = lo; c <= hi; c += 10) svg += '<line class="grid" x1="' + X(c) + '" y1="18" x2="' + X(c) + '" y2="58"/><text x="' + X(c) + '" y="92" text-anchor="middle">' + (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '</text>';
       svg += '<line class="zero" x1="' + X(0) + '" y1="14" x2="' + X(0) + '" y2="62"/><text x="' + X(0) + '" y="11" text-anchor="middle">pure 2:1</text>';
-      let snapHtml = '';
-      const nulls = [];
-      prs.forEach(function (pr) {
-        const nc = W.nullCents(2, 1, pr.k, B1, B2);
-        nulls.push(nc);
-        if (nc >= lo && nc <= hi) {
-          svg += '<line class="tick" x1="' + X(nc) + '" y1="22" x2="' + X(nc) + '" y2="54"/><text x="' + X(nc) + '" y="46" text-anchor="middle" style="fill:var(--up);font-weight:700" dx="8">' + pr.k + '</text>';
-          snapHtml += '<button type="button" class="btn small" data-snap="' + nc.toFixed(4) + '">Silence pair ' + pr.k + ' (' + fmtC(nc) + ')</button>';
-        } else snapHtml += '<span class="hint">Pair ' + pr.k + ' is silent at ' + fmtC(nc, 0) + ' cents, off this scale.</span>';
+      const nulls = prs.map(function (pr) { return W.nullCents(2, 1, pr.k, B1, B2); });
+      // ticks closer than a label's width share one label under them (a four-times-as-stiff upper string puts them all at one place)
+      const onScale = [];
+      let offHtml = '';
+      prs.forEach(function (pr, i) {
+        if (nulls[i] >= lo && nulls[i] <= hi) onScale.push({ k: pr.k, nc: nulls[i] });
+        else offHtml += '<span class="hint">Pair ' + pr.k + ' is silent at ' + fmtC(nulls[i], 0) + ' cents, off this scale.</span>';
+      });
+      onScale.sort(function (a, b) { return a.nc - b.nc; });
+      const groups = [];
+      onScale.forEach(function (t) {
+        const g = groups[groups.length - 1];
+        if (g && X(t.nc) - X(g.members[0].nc) < 26) g.members.push(t); else groups.push({ members: [t] });
+      });
+      groups.forEach(function (g) {
+        g.members.forEach(function (m) { svg += '<line class="tick" x1="' + X(m.nc) + '" y1="22" x2="' + X(m.nc) + '" y2="54"/>'; });
+        const mid = (X(g.members[0].nc) + X(g.members[g.members.length - 1].nc)) / 2;
+        svg += '<text class="tick-label" x="' + mid.toFixed(1) + '" y="72" text-anchor="middle">' + pairLabel(g.members.map(function (m) { return m.k; })) + '</text>';
       });
       svg += '<line class="now" x1="' + X(W.clamp(sp.cents, lo, hi)) + '" y1="16" x2="' + X(W.clamp(sp.cents, lo, hi)) + '" y2="60"/></svg>';
+      // one jump button per distinct place
+      let snapHtml = '';
+      const places = [];
+      onScale.slice().sort(function (a, b) { return a.k - b.k; }).forEach(function (t) {
+        const hit = places.find(function (q) { return Math.abs(q.nc - t.nc) < 0.005; });
+        if (hit) hit.ks.push(t.k); else places.push({ nc: t.nc, ks: [t.k] });
+      });
+      places.forEach(function (q) {
+        const ks = q.ks;
+        snapHtml += '<button type="button" class="btn small" data-snap="' + q.nc.toFixed(4) + '">Silence pair' + (ks.length > 1 ? 's ' + pairLabel(ks) + ' together' : ' ' + ks[0]) + ' (' + fmtC(q.nc) + ')</button>';
+      });
+      snapHtml += offHtml;
       strip.innerHTML = '<h3>Where each pair goes quiet</h3>' + svg;
       snaps.innerHTML = snapHtml;
       let t = '<table><thead><tr><th>Pair</th><th>Gap now (cents)</th><th>Beats per second</th><th>Silent at (cents)</th></tr></thead><tbody>';
@@ -261,7 +317,10 @@
     const beating = prs.filter(function (p) { return p.hz >= 0.02; });
     if (hidden) {
       msg += beating.length ? 'Fastest beat now: ' + Math.max.apply(null, beating.map(function (p) { return p.hz; })).toFixed(2) + ' per second.' : 'No pair is beating.';
-    } else if (!beating.length) msg += 'Every pair is silent at this setting.';
+    } else if (!beating.length) {
+      msg += 'Every pair is silent at this setting.';
+      if (prs.length > 1 && sp.B > 0 && Math.abs(sp.stiffRatio - 4) < 1e-9) msg += ' This happens here because the upper string is four times as stiff, which puts every pair\u2019s silent place in the same spot. With two equally stiff strings each pair goes quiet in a different place.';
+    }
     else if (still.length) msg += 'Pair ' + still.join(' and ') + ' is silent here; the rest still beat, the fastest at ' + Math.max.apply(null, beating.map(function (p) { return p.hz; })).toFixed(2) + ' per second.';
     else msg += 'Every pair beats; the slowest at ' + Math.min.apply(null, beating.map(function (p) { return p.hz; })).toFixed(2) + ' per second.';
     $('benchReadout').textContent = msg;
@@ -272,7 +331,7 @@
   function startCursor() {
     if (reduceMotion || raf) return;
     const tick = function () {
-      const x = ((performance.now() / 1000) % PLOT_SECONDS) / PLOT_SECONDS * 600;
+      const x = ((performance.now() / 1000) % PLOT_SECONDS) / PLOT_SECONDS * benchW;
       document.querySelectorAll('[data-cursor]').forEach(function (l) { l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('visibility', 'visible'); });
       raf = state.playing ? requestAnimationFrame(tick) : 0;
     };
@@ -345,15 +404,23 @@
     $('sCentsOut').textContent = fmtC(s.cents);
     const f2 = 2 * s.base * Math.pow(2, s.cents / 1200);
     $('toneNow').innerHTML = '<span id="tone1">First tone ' + s.base.toFixed(1) + ' Hz</span> &rarr; <span id="tone2">second tone ' + f2.toFixed(1) + ' Hz</span> (2:1 would be ' + (2 * s.base).toFixed(1) + ' Hz)';
-    const lo = -30, hi = 50, X = function (c) { return 20 + (c - lo) / (hi - lo) * 560; };
-    let svg = '<svg class="plot" viewBox="0 0 600 104" role="img" aria-label="Your chosen octave settings as dots on a cents axis; the dashed line is exactly 2:1.">';
-    for (let c = lo; c <= hi; c += 10) svg += '<line class="grid" x1="' + X(c) + '" y1="14" x2="' + X(c) + '" y2="80"/><text x="' + X(c) + '" y="96" text-anchor="middle">' + (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '</text>';
+    sineW = plotWidth('sineStrip');
+    const lo = -30, hi = 50, X = function (c) { return 20 + (c - lo) / (hi - lo) * (sineW - 40); };
+    let svg = '<svg class="plot" viewBox="0 0 ' + sineW + ' 112" role="img" aria-label="Your chosen octave settings as dots on a cents axis; the dashed line is exactly 2:1.">';
+    for (let c = lo; c <= hi; c += 10) svg += '<line class="grid" x1="' + X(c) + '" y1="14" x2="' + X(c) + '" y2="80"/><text x="' + X(c) + '" y="100" text-anchor="middle">' + (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '</text>';
     svg += '<line class="zero" x1="' + X(0) + '" y1="10" x2="' + X(0) + '" y2="82"/>';
-    const bins = {};
+    // dots stack upward in one-cent columns; a tall column is squeezed to fit the drawing and labelled with its count
+    const counts = {};
+    s.trials.forEach(function (c) { const key = Math.round(c); counts[key] = (counts[key] || 0) + 1; });
+    const seen = {};
     s.trials.forEach(function (c) {
       const key = Math.round(c);
-      bins[key] = (bins[key] || 0) + 1;
-      svg += '<circle class="dot" cx="' + X(W.clamp(c, lo, hi)).toFixed(1) + '" cy="' + (74 - (bins[key] - 1) * 11) + '" r="5"/>';
+      const j = seen[key] = (seen[key] || 0) + 1;
+      const step = counts[key] > 1 ? Math.min(11, 44 / (counts[key] - 1)) : 11;
+      svg += '<circle class="dot" cx="' + X(W.clamp(c, lo, hi)).toFixed(1) + '" cy="' + (74 - (j - 1) * step).toFixed(1) + '" r="5"/>';
+    });
+    Object.keys(counts).forEach(function (key) {
+      if (counts[key] > 5) svg += '<text class="dot-count" x="' + X(W.clamp(Number(key), lo, hi)).toFixed(1) + '" y="12" text-anchor="middle">×' + counts[key] + '</text>';
     });
     const sm = W.summarize(s.trials);
     if (sm.n >= 2) svg += '<line class="mean" x1="' + X(sm.mean) + '" y1="12" x2="' + X(sm.mean) + '" y2="80"/>';
@@ -403,6 +470,8 @@
     $('sCents').addEventListener('change', replayIfArmed);
     document.querySelectorAll('[data-snudge]').forEach(function (b) { b.addEventListener('click', function () { setSine(state.sine.cents + Number(b.getAttribute('data-snudge')), true); }); });
     $('playPair').addEventListener('click', playPairPressed);
+    $('autoPlay').addEventListener('change', updateReplayUi);
+    $('replayOff').addEventListener('click', function () { A.armed = false; clearTimeout(A.trailing); A.trailing = null; updateReplayUi(); });
     $('accept').addEventListener('click', function () { state.sine.trials.push(state.sine.cents); save(); setSine(W.sineStart(Math.random()), false); });
     $('clearSine').addEventListener('click', function () { state.sine.trials = []; save(); renderSine(); });
 
@@ -414,7 +483,16 @@
 
     state.sine.cents = W.sineStart(Math.random());
     $('sCents').value = state.sine.cents;
-    refreshStringUi(); updatePlayUi(); renderPicture(); renderSine(); renderHistory();
+    // the plots are drawn at the width of their box: redraw (never re-sound) when the box changes size
+    let resizeTimer = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (Math.abs(plotWidth('picture') - benchW) >= 4) renderPicture();
+        if (Math.abs(plotWidth('sineStrip') - sineW) >= 4) renderSine();
+      }, 150);
+    });
+    refreshStringUi(); updatePlayUi(); renderPicture(); renderSine(); renderHistory(); updateReplayUi();
   }
   init();
 })();

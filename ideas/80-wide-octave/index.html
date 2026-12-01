@@ -12,7 +12,7 @@
 <header class="masthead">
   <p class="kicker">Something to hear &middot; sound starts only when you press play, quietly</p>
   <h1>The Octave That Isn&rsquo;t Two</h1>
-  <p class="lede">Play two strings an octave apart and, if their pitches are in the ratio 2:1 exactly, they can still beat. A real string is stiff, so its upper partials sit a little sharp. Slide the upper string until the slow wobble stops: it stops somewhere wider than 2:1, and for a string with enough partials it stops in several places at once.</p>
+  <p class="lede">Play two strings an octave apart and, if their pitches are in the ratio 2:1 exactly, they can still beat. A real string is stiff, so its upper partials sit a little sharp. Slide the upper string until the slow wobble stops: it stops somewhere wider than 2:1. With more partials each pair of partials stops in its own place, so for two equally stiff strings no single setting quiets them all.</p>
   <p class="lede small">Everything you can hear here is also drawn, so the page works with the sound off.</p>
 </header>
 
@@ -27,6 +27,7 @@
     <li>Press <em>Play both strings</em> with the settings as they are, at the pure 2:1 (0 cents). The pair of partials near 520 Hz beats about 1.6 times a second.</li>
     <li>Slide the upper string up, or press <em>Silence pair 1</em>. The beat slows and, near +5.2 cents, stops. A cent is a hundredth of a semitone.</li>
     <li>Go on past it and the beat comes back. Then choose 8 partials: pair 1 can still be silenced, but pairs 2, 3 and 4 beat faster, and each goes quiet somewhere else.</li>
+    <li>That was with two equally stiff strings. Now set <em>Upper string is</em> to <em>four times as stiff</em>: in this model every pair goes quiet in the same place, so one press of the jump button silences all four. I did not check how much stiffer a real string an octave up is, so this is a fact about the model, not about a piano.</li>
   </ol>
   <div class="modes" role="group" aria-label="Mode">
     <button id="modeFree" type="button" class="btn mode on" aria-pressed="true">Free bench</button>
@@ -116,7 +117,8 @@
     </label>
     <label class="check pad"><input id="autoPlay" type="checkbox" checked> Replay after each change</label>
   </div>
-  <p class="hint">Replay starts only after you have pressed <em>Play the pair</em> once, and stops again after <em>Stop all sound</em>.</p>
+  <p class="hint" id="replayState" aria-live="polite">Replay is off: nothing in this section plays until you press <em>Play the pair</em>.</p>
+  <div class="row"><button id="replayOff" type="button" class="btn small" hidden>Turn replay off</button></div>
   <div class="offset">
     <label for="sCents" class="offset-label">Second tone sits <output id="sCentsOut" for="sCents">+0.0</output> cents above 2:1</label>
     <input id="sCents" type="range" min="-30" max="50" step="0.5" value="0">
@@ -139,7 +141,7 @@
 
 <section class="panel prose" aria-labelledby="h-proof">
   <h2 id="h-proof">What is calculated, and what is only heard</h2>
-  <p><strong>Calculated.</strong> Partial <em>n</em> of a string whose lowest partial is <em>F</em> sits at <em>n</em>&thinsp;<em>F</em>&thinsp;&radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)). For an octave, partial 2<em>k</em> of the lower string is paired with partial <em>k</em> of the upper one, and the pair is beat-free when the upper string&rsquo;s lowest partial sits 1200&thinsp;log<sub>2</sub>[s(2<em>k</em>)/s(<em>k</em>)] cents above 2:1, with s(<em>n</em>) = &radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)). That is about 2600&thinsp;<em>B</em><em>k</em>&sup2; cents for small <em>B</em>, so the nulls of pairs 1, 2, 3 sit near 1&times;, 4&times;, 9&times; the first one. The tests render the sound to samples and measure the beat rate and where it stops, with code that knows none of these formulas.</p>
+  <p><strong>Calculated.</strong> Partial <em>n</em> of a string whose lowest partial is <em>F</em> sits at <em>n</em>&thinsp;<em>F</em>&thinsp;&radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)). For an octave, partial 2<em>k</em> of the lower string is paired with partial <em>k</em> of the upper one, and the pair is beat-free when the upper string&rsquo;s lowest partial sits 1200&thinsp;log<sub>2</sub>[s(2<em>k</em>)/s&prime;(<em>k</em>)] cents above 2:1, with s(<em>n</em>) = &radic;((1+<em>B</em><em>n</em>&sup2;)/(1+<em>B</em>)) for the lower string and s&prime; the same with the upper string&rsquo;s <em>B</em>. That is about 2600&thinsp;<em>B</em><em>k</em>&sup2; cents for small <em>B</em>, so with two equally stiff strings the nulls of pairs 1, 2, 3 sit near 1&times;, 4&times;, 9&times; the first one. (If the upper string has <em>r</em> times the lower string&rsquo;s <em>B</em>, the nulls rise with <em>k</em> for <em>r</em> below 4, are the same for every pair when <em>r</em> is exactly 4, and fall with <em>k</em> above 4.) The tests render the sound to samples and measure the beat rate and where it stops, with code that knows none of these formulas.</p>
   <p><strong>Only heard.</strong> Whether the wide octave sounds <em>in tune</em> to you, which of the several nulls a listener should prefer, and whether the sine octave you chose is wide are not calculable here. The strings are additive sine waves with a smooth roll-off, sustained forever: they are not a piano. B is a free knob; the default is larger than a mid-keyboard string&rsquo;s so the beats are easy to hear.</p>
 </section>
 </main>

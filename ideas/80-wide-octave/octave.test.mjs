@@ -4,6 +4,7 @@
 // Run: node --test ideas/80-wide-octave/octave.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { bandEnvelope, envelopeRate, envelopeDepth, peak, rms, toneLevel } from './measure.mjs';
 const W = createRequire(import.meta.url)('./octave.js');
@@ -144,6 +145,92 @@ test('no offset silences every pair: the smallest worst-pair beat rate found ove
   assert.ok(W.nullCents(2, 1, 2, B, B) - W.nullCents(2, 1, 1, B, B) > 15);
   // and for N = 2 there is exactly one pair, which can be silenced completely
   assert.equal(W.pairs({ F, B, N: 2, cents: 0 }).length, 1);
+});
+
+/* ---- unequal stiffness (added after review): "no offset silences every pair" holds for equal stiffness only ---- */
+
+test('the pairs\' silent places rise with k below an upper-to-lower stiffness ratio of 4, are the same for every pair at exactly 4, and fall above 4 (whole grid, B*r under the module clamp)', () => {
+  // Algebra: null_k = 600*log2[(1+4k^2B)/(1+r k^2B)] + 600*log2[(1+rB)/(1+B)]; with x = k^2 B the first term is
+  // increasing in x iff 4 - r > 0. Here the whole grid is checked against the module, not the algebra.
+  let checked = 0;
+  for (const B of [1e-5, 1e-4, 4e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.05 / 8]) {
+    for (let r = 0.25; r <= 8.0001; r += 0.25) {
+      for (let k = 1; k < 8; k++) {
+        const d = W.nullCents(2, 1, k + 1, B, B * r) - W.nullCents(2, 1, k, B, B * r);
+        if (Math.abs(r - 4) < 1e-9) assert.ok(Math.abs(d) < 1e-9, `r=4 B=${B} k=${k}: ${d}`);
+        else assert.equal(Math.sign(d), Math.sign(4 - r), `B=${B} r=${r} k=${k}: ${d}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 1500);
+  // the quoted figures: the first three silent places at B = 0.0001 for ratios 1, 2 and 4, and the default string's at ratio 2
+  const f = (B, r) => [1, 2, 3].map((k) => W.nullCents(2, 1, k, B, B * r).toFixed(2));
+  assert.deepEqual(f(1e-4, 1), ['0.26', '1.04', '2.33']);
+  assert.deepEqual(f(1e-4, 2), ['0.26', '0.78', '1.64']);
+  assert.deepEqual(f(1e-4, 4), ['0.26', '0.26', '0.26']);
+  assert.deepEqual([1, 2, 3, 4].map((k) => W.nullCents(2, 1, k, 0.002, 0.004).toFixed(2)), ['5.17', '15.25', '31.29', '52.29']);
+});
+
+test('with the upper string four times as stiff every pair goes quiet at one offset (rendered and measured), and for other ratios no offset found does', () => {
+  const B = 0.002, F = 261.63;
+  const n1 = W.nullCents(2, 1, 1, B, 4 * B);
+  const at = W.pairs({ F, B, stiffRatio: 4, N: 8, cents: n1 });
+  assert.equal(at.length, 4);
+  for (const pr of at) assert.ok(pr.hz < 1e-6, `pair ${pr.k} beats ${pr.hz} Hz at the shared null`);
+  const sp = { F, B, stiffRatio: 4, N: 8, cents: n1 };
+  for (const k of [1, 2, 3, 4]) {
+    const m = measurePair(sp, k);
+    assert.ok(m.depth < 0.01, `pair ${k} rendered depth ${m.depth}`);
+  }
+  // a cent off the shared null every pair beats again
+  const off = W.pairs({ F, B, stiffRatio: 4, N: 8, cents: n1 + 1 });
+  for (const pr of off) assert.ok(pr.hz > 0.2, `pair ${pr.k} at +1 cent: ${pr.hz}`);
+  // the smallest worst-pair beat rate found, over -100..+100 cents in hundredths of a cent, for each ratio
+  const best = (r) => {
+    let bw = Infinity, bc = null;
+    for (let c = -100; c <= 100; c += 0.01) {
+      const w = Math.max(...W.pairs({ F, B, stiffRatio: r, N: 8, cents: c }).map((pr) => pr.hz));
+      if (w < bw) { bw = w; bc = c; }
+    }
+    return { w: bw, c: bc };
+  };
+  const found = new Map([1, 2, 3, 4, 5, 8].map((r) => [r, best(r)]));
+  assert.ok(found.get(4).w < 0.1 && Math.abs(found.get(4).c - n1) < 0.02, `ratio 4: ${JSON.stringify(found.get(4))}`);
+  // quoted in the README: 23.6 (ratio 1), 15.4 (2), 7.6 (3), 7.3 (5), 27.5 (8) Hz
+  const want = new Map([[1, 23.6], [2, 15.4], [3, 7.6], [5, 7.3], [8, 27.5]]);
+  for (const [r, hz] of want) assert.ok(Math.abs(found.get(r).w - hz) < 0.06, `ratio ${r}: ${found.get(r).w}`);
+  const where = new Map([[1, 58.5], [2, 40.2], [3, 22.5], [5, -11.7], [8, -59.8]]);
+  for (const [r, c] of where) assert.ok(Math.abs(found.get(r).c - c) < 0.06, `ratio ${r}: found at ${found.get(r).c}`);
+  for (const r of [1, 2, 3, 5, 8]) assert.ok(found.get(r).w > 7, `ratio ${r}: smallest worst-pair beat found ${found.get(r).w} Hz`);
+});
+
+test('the claims about all pairs at once are worded for equal stiffness (README tagline and the page\'s first paragraph)', () => {
+  const readme = fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+  const tagline = readme.split('\n').find((l) => l.startsWith('> '));
+  assert.ok(/equal(ly)? stiff|same stiffness/i.test(tagline), tagline);
+  assert.ok(/four times/i.test(tagline), 'the tagline names the exception');
+  assert.ok(!/never all at once/i.test(readme.split('## Revision note')[0]), 'the unqualified wording is gone (the revision note may quote it)');
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const lede = /<p class="lede">([^]*?)<\/p>/.exec(html)[1];
+  assert.ok(/equally stiff/i.test(lede) && !/several places at once/i.test(lede), lede);
+});
+
+test('the loudness at a silent place depends on the two coincident partials\' relative phase, so the slider\'s "loudest" is a range (README)', () => {
+  const g = W.SAFETY.masterMax, B = 0.002, F = 261.63;
+  const p = W.partials(F, B, 2);               // each string: amplitudes lo (partial 1) and hi (partial 2)
+  const lo = p[0].amp, hi = p[1].amp;
+  const db = (sumSq) => 20 * Math.log10(g * Math.sqrt(0.5 * sumSq));
+  assert.equal(db(2 * (lo * lo + hi * hi)).toFixed(1), '-19.2');                       // all four lines incoherent
+  assert.equal(db(lo * lo + hi * hi + (lo + hi) ** 2).toFixed(1), '-17.6');            // coincident pair in phase
+  assert.equal(db(lo * lo + hi * hi + (hi - lo) ** 2).toFixed(1), '-21.8');            // coincident pair in antiphase
+  // rendered with the page's own phases (all partials start at phase 0), the level at the null is inside that range
+  const x = W.render({ F, B, N: 2, cents: W.nullCents(2, 1, 1, B, B) }, SR, 4);
+  const mid = x.slice(Math.round(0.5 * SR), Math.round(3.5 * SR));
+  const d = 20 * Math.log10(rms(mid) * g);
+  assert.ok(d >= -21.9 && d <= -17.5, `${d}`);
+  // the peak, which is the real bound, never exceeds the cap
+  assert.ok(peak(x) * g <= g * 2 * W.SAFETY.voiceGain + 1e-12);
 });
 
 test('other intervals (rendered): the equal-tempered fifth beats at the rate the arithmetic gives; a pure 3:2 on an ideal string does not', () => {

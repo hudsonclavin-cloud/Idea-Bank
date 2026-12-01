@@ -28,11 +28,11 @@ const MOCK = () => {
   let uid = 0;
   class Param {
     constructor(node, name, v) { this.node = node; this.name = name; this._v = v; this.id = ++uid; }
-    set value(x) { A.events.push({ id: this.id, kind: node_kind(this), type: 'value', v: x }); this._v = x; }
+    set value(x) { A.events.push({ t: performance.now() / 1000, id: this.id, kind: node_kind(this), type: 'value', v: x }); this._v = x; }
     get value() { return this._v; }
-    setTargetAtTime(v, t, tc) { A.events.push({ id: this.id, kind: node_kind(this), type: 'target', v, tc }); this._v = v; }
-    setValueAtTime(v) { A.events.push({ id: this.id, kind: node_kind(this), type: 'setValueAtTime', v }); this._v = v; }
-    linearRampToValueAtTime(v) { A.events.push({ id: this.id, kind: node_kind(this), type: 'ramp', v }); this._v = v; }
+    setTargetAtTime(v, t, tc) { A.events.push({ t: performance.now() / 1000, id: this.id, kind: node_kind(this), type: 'target', v, tc }); this._v = v; }
+    setValueAtTime(v) { A.events.push({ t: performance.now() / 1000, id: this.id, kind: node_kind(this), type: 'setValueAtTime', v }); this._v = v; }
+    linearRampToValueAtTime(v) { A.events.push({ t: performance.now() / 1000, id: this.id, kind: node_kind(this), type: 'ramp', v }); this._v = v; }
     cancelScheduledValues() {}
   }
   function node_kind(p) { return p.node.kind + '.' + p.name; }
@@ -455,6 +455,210 @@ test('page: the pure-tone controls make no sound until Play the pair is pressed,
     await page.click('[data-snudge="1"]'); await page.fill('#sCents', '3'); await page.selectOption('#sineBase', '220');
     await page.waitForTimeout(500);
     assert.equal(await sources(), 2, 'disarmed by Stop');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+/* ---- added after review ---- */
+
+test('page: the plots are drawn at the size they are shown, so their text is readable on a phone, and stays so after a resize', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, ctx, errors } = await open(browser, { viewport: { width: 390, height: 844 } });
+    await page.selectOption('#nparts', '8');
+    const sizes = () => page.evaluate(() => Array.from(document.querySelectorAll('svg.plot')).map((svg) => {
+      const sc = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      return Array.from(svg.querySelectorAll('text')).map((t) => parseFloat(getComputedStyle(t).fontSize) * sc);
+    }).flat());
+    let px = await sizes();
+    assert.ok(px.length > 30, `${px.length} labels`);
+    assert.ok(Math.min(...px) >= 11.5, `smallest rendered label at 390 px: ${Math.min(...px)} px`);
+    const sw = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    assert.ok(sw.sw <= sw.cw, 'no sideways scroll');
+    // each plot is as wide as its box
+    const fit = () => page.evaluate(() => ['picture', 'sineStrip'].map((id) => [document.getElementById(id).clientWidth, document.querySelector('#' + id + ' svg.plot').viewBox.baseVal.width]));
+    for (const [box, vb] of await fit()) assert.ok(Math.abs(box - vb) <= 4, `box ${box} viewBox ${vb}`);
+    // widen the window: the plots follow and are still readable
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.waitForTimeout(400);
+    for (const [box, vb] of await fit()) assert.ok(Math.abs(box - vb) <= 4, `after resize: box ${box} viewBox ${vb}`);
+    px = await sizes();
+    assert.ok(Math.min(...px) >= 11.5 && Math.max(...px) <= 13, `after resize ${Math.min(...px)}..${Math.max(...px)} px`);
+    // the range sliders are a finger tall
+    const h = await page.evaluate(() => ['cents', 'vol', 'bval', 'sCents'].map((id) => document.getElementById(id).getBoundingClientRect().height));
+    assert.ok(Math.min(...h) >= 40, `slider heights ${h}`);
+    assert.equal(await page.evaluate(() => window.__audio.ctxs.length), 0, 'redrawing makes no sound');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+test('page: with the upper string four times as stiff one press silences all four pairs; with equal stiffness it does not', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, ctx, errors } = await open(browser);
+    await page.selectOption('#nparts', '8');
+    // equal stiffness: three places on the scale (the fourth is off it), and a beating pair left after a snap
+    assert.equal(await page.locator('#snaps button').count(), 3);
+    await page.click('[data-snap]');
+    let msg = await page.textContent('#benchReadout');
+    assert.ok(/Pair 1 is silent here; the rest still beat/.test(msg) && !/four times/.test(msg), msg);
+    // four times as stiff: every pair is silent at the same place, one jump button, one label under one place
+    await page.selectOption('#stiffRatio', '4');
+    const btns = await page.locator('#snaps button').allTextContents();
+    assert.deepEqual(btns, ['Silence pairs 1–4 together (+5.2)']);
+    await page.click('[data-snap]');
+    msg = await page.textContent('#benchReadout');
+    assert.ok(/Every pair is silent at this setting/.test(msg) && /four times as stiff/.test(msg) && /each pair goes quiet in a different place/.test(msg), msg);
+    assert.deepEqual(await page.locator('#nullStrip .tick-label').allTextContents(), ['1–4']);
+    const beats = await page.locator('#pairTable tbody tr td:nth-child(3)').allTextContents();
+    assert.deepEqual(beats, ['0', '0', '0', '0']);
+    // an ideal string is silent everywhere at 0 cents for a different reason, and the page does not credit the stiffness
+    await page.fill('#bval', '0');
+    await page.click('#snapPure');
+    msg = await page.textContent('#benchReadout');
+    assert.ok(/Every pair is silent/.test(msg) && !/four times/.test(msg), msg);
+    // twice as stiff: back to one silent pair at a time
+    await page.fill('#bval', '20');
+    await page.selectOption('#stiffRatio', '2');
+    await page.click('[data-snap]');
+    msg = await page.textContent('#benchReadout');
+    assert.ok(/Pair 1 is silent here; the rest still beat/.test(msg), msg);
+    assert.equal(await page.evaluate(() => window.__audio.ctxs.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+test('page: a tall column of equal pure-tone settings stays inside the drawing and says how many it holds', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const ctx0 = await browser.newContext({ viewport: { width: 1000, height: 900 } });
+    const page = await ctx0.newPage();
+    await page.addInitScript(() => { try { localStorage.setItem('wo80.sine', JSON.stringify([5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, -3, 12])); } catch (e) { /* none */ } });
+    await page.goto(URL_);
+    const cy = await page.evaluate(() => Array.from(document.querySelectorAll('#sineStrip circle')).map((c) => +c.getAttribute('cy')));
+    assert.equal(cy.length, 14, 'every setting is drawn');
+    assert.ok(Math.min(...cy) >= 14 && Math.max(...cy) <= 80, `dots from ${Math.min(...cy)} to ${Math.max(...cy)}`);
+    assert.deepEqual(await page.locator('#sineStrip .dot-count').allTextContents(), ['×12']);
+    assert.ok(/14 settings/.test(await page.textContent('#sineStats')));
+    await ctx0.close();
+  } finally { await browser.close(); }
+});
+
+test('page: replay in the pure-tone section is always stated in words, can be turned off, and the bench disarms it', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, ctx, errors } = await open(browser);
+    const sources = () => page.evaluate(() => window.__audio.sources);
+    assert.ok(/Replay is off/.test(await page.textContent('#replayState')));
+    assert.ok(await page.locator('#replayOff').isHidden());
+    await page.click('#playPair');
+    assert.ok(/Replay is on/.test(await page.textContent('#replayState')));
+    assert.ok(await page.locator('#replayOff').isVisible());
+    // the pair has ended and the Stop button has gone, yet replay is still stated and can be turned off
+    await page.waitForTimeout(2800);
+    assert.ok(await page.locator('#stopbar').isHidden());
+    assert.ok(/Replay is on/.test(await page.textContent('#replayState')));
+    await page.click('#replayOff');
+    assert.ok(/Replay is off/.test(await page.textContent('#replayState')));
+    const n = await sources();
+    await page.focus('#sCents'); await page.keyboard.press('ArrowRight');
+    await page.click('[data-snudge="5"]');
+    await page.waitForTimeout(500);
+    assert.equal(await sources(), n, 'turned off: nothing replays');
+    // arm again, then use the bench: the bench disarms it
+    await page.click('#playPair');
+    assert.ok(/Replay is on/.test(await page.textContent('#replayState')));
+    await page.click('#play');
+    assert.ok(/Replay is off/.test(await page.textContent('#replayState')));
+    const m = await sources();
+    await page.click('[data-snudge="1"]'); await page.waitForTimeout(400);
+    assert.equal(await sources(), m, 'bench play disarms replay');
+    // unticking the box is also stated
+    await page.click('#playPair');
+    await page.uncheck('#autoPlay');
+    assert.ok(/Replay is off/.test(await page.textContent('#replayState')));
+    assert.ok(await page.locator('#replayOff').isHidden());
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+/* A model of the recorded gain automation: the value of a gain at time t, from the events recorded before event number
+ * `upto` (events share clock ticks, so the order they were recorded in, not their time stamps, says what came first). */
+function gainTimeline(events) {
+  const byId = new Map();
+  events.forEach((e, idx) => { if (e.kind !== 'gain.gain') return; if (!byId.has(e.id)) byId.set(e.id, []); byId.get(e.id).push({ ...e, idx }); });
+  return (id, t, upto) => {
+    let v0 = 1, tg = 1, tc = 0, t0 = -Infinity;
+    const at = (x) => (tc > 0 ? tg + (v0 - tg) * Math.exp(-(x - t0) / tc) : tg);
+    for (const e of byId.get(id) || []) {
+      if (e.idx >= upto) break;
+      if (e.type === 'value') { v0 = tg = e.v; tc = 0; t0 = e.t; }
+      else { v0 = at(e.t); tg = e.v; tc = e.tc; t0 = e.t; }
+    }
+    return at(t);
+  };
+}
+
+test('page: a string\'s frequency is only ever assigned directly while that oscillator is inaudible', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, ctx, errors } = await open(browser);
+    await page.click('#play');
+    await page.waitForTimeout(100);
+    await page.selectOption('#nparts', '8');             // partials 3..8 appear: never used, so they may jump to pitch while silent
+    await page.waitForTimeout(700);
+    await page.uncheck('#lowOn'); await page.waitForTimeout(700); await page.check('#lowOn');   // silent for 0.7 s, then back
+    await page.selectOption('#nparts', '2'); await page.selectOption('#nparts', '8');          // gone and back at once: no jump is allowed
+    await page.fill('#bval', '70');
+    await page.click('#play'); await page.waitForTimeout(700); await page.click('#play');       // stop, 0.7 s of quiet, start again
+    await page.waitForTimeout(100);
+    const D = await page.evaluate(() => {
+      const oscs = window.__audio.nodes.filter((n) => n.kind === 'osc').map((n) => ({ f: n.frequency.id, pg: n.out.gain.id, str: n.out.out.gain.id }));
+      return { events: window.__audio.events, oscs };
+    });
+    const gain = gainTimeline(D.events);
+    let assigned = 0;
+    for (const o of D.oscs) {
+      const vs = D.events.map((e, idx) => ({ ...e, idx })).filter((e) => e.id === o.f && e.type === 'value');
+      assert.equal(vs[0].v, 100, 'the first assignment is the creation value');
+      for (const e of vs.slice(1)) {
+        assigned++;
+        const audible = gain(o.pg, e.t, e.idx) * gain(o.str, e.t, e.idx);
+        assert.ok(audible < 1e-4, `frequency assigned while audible (effective gain ${audible}: string ${gain(o.str, e.t, e.idx)}, partial ${gain(o.pg, e.t, e.idx)}, event ${e.idx} at ${e.t.toFixed(3)} s)`);
+      }
+    }
+    assert.ok(assigned >= 8, `${assigned} direct frequency assignments were exercised`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); }
+});
+
+test('real engine: a string starts on its own pitch, with no sweep up from a lower note', { skip }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const SR = 12000;
+    const { page, ctx, errors } = await openOffline(browser);
+    await page.fill('#vol', '100');
+    await page.uncheck('#upOn');                      // the lower string alone: partials at 261.6 and 523.5 Hz
+    await page.click('#play');
+    const x = await renderOffline(page);
+    const dominant = (t0, len) => {
+      const n0 = Math.round(t0 * SR), N = Math.round(len * SR);
+      let best = 0, bf = 0;
+      for (let f = 60; f <= 1300; f += 4) {
+        let re = 0, im = 0;
+        for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)); const a = 2 * Math.PI * f * (n0 + i) / SR; re += w * x[n0 + i] * Math.cos(a); im += w * x[n0 + i] * Math.sin(a); }
+        const m = Math.hypot(re, im); if (m > best) { best = m; bf = f; }
+      }
+      return bf;
+    };
+    const seen = [];
+    for (let t = 0; t < 0.35; t += 0.025) seen.push(dominant(t, 0.04));
+    for (const f of seen) assert.ok(Math.abs(f - 261.63) <= 8, `dominant frequency during the onset: ${seen}`);
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { await browser.close(); }
