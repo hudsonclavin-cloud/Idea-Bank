@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Many Starts</title>
+<meta name="description" content="A small neural network, written from scratch, trained in front of you: its decision colour field, what every neuron sees, one backpropagation step in slow motion, the maths checked against brute force, and then forty more starts to show how much of learning is luck.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#lab">Skip to the lab</a>
+
+<header class="masthead">
+  <div class="topbar">
+    <p class="kicker">A neural network, trained in front of you</p>
+    <button id="theme" type="button" class="icon-btn" aria-label="Switch between dark and light theme" title="Dark / light">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <h1>Many Starts</h1>
+  <p class="lede">A very small network is learning to tell orange dots from blue ones. Watch it from the inside, take one learning step in slow motion, check its arithmetic against brute force, and then start it again forty times, because the most useful thing to know about training is how often it works.</p>
+</header>
+
+<main>
+
+<!-- ============================================================ THE LAB -->
+<section id="lab" class="block" aria-labelledby="h-lab">
+  <h2 id="h-lab">Watch it learn</h2>
+  <p class="intro">The big square is what the network says at every point: orange for class A, blue for class B, dark where it cannot decide. Each small square is what one neuron says on its own, and the answer is built from them. Lines are weights: blue pushes up, orange pushes down, thicker is stronger. The colours, and the white line drawn on them where the answer is zero, are eased so that they change at a limited speed (the limits section below gives the flicker rate I measured), so they trail the network&rsquo;s exact answer by a second or more at every speed; the rings round wrong points and every number come from the exact answer.</p>
+
+  <div class="chips" id="datasets" role="radiogroup" aria-label="Data set">
+    <button type="button" class="chip" role="radio" data-ds="circles" aria-checked="false">Circles</button>
+    <button type="button" class="chip" role="radio" data-ds="moons" aria-checked="false">Two moons</button>
+    <button type="button" class="chip" role="radio" data-ds="spiral" aria-checked="true">Spiral</button>
+    <button type="button" class="chip" role="radio" data-ds="xor" aria-checked="false">XOR</button>
+    <button type="button" class="chip" role="radio" data-ds="iris" aria-checked="false">Irises</button>
+    <button type="button" class="chip" role="radio" data-ds="draw" aria-checked="false">Draw your own</button>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite" hidden></div>
+
+  <div class="lab">
+    <div class="col-field">
+      <figure class="card field-card">
+        <canvas id="field" tabindex="0" role="img" aria-label="The plane coloured by the network's output, with the training points on top. Orange is class A, blue is class B."></canvas>
+        <div class="draw-tools" id="drawTools" hidden>
+          <span class="dt-label">Brush</span>
+          <button type="button" class="chip small" data-brush="A" aria-pressed="true">A</button>
+          <button type="button" class="chip small" data-brush="B" aria-pressed="false">B</button>
+          <button type="button" class="chip small" data-brush="erase" aria-pressed="false">Erase</button>
+          <button type="button" class="chip small" id="clearPts">Clear</button>
+        </div>
+        <figcaption id="fieldCap" class="cap"></figcaption>
+      </figure>
+      <div class="transport">
+        <button id="train" type="button" class="btn primary">Train</button>
+        <button id="reset" type="button" class="btn">Reset</button>
+        <button id="gotoWalk" type="button" class="btn">One step, slowly</button>
+        <div class="seg" id="speed" role="radiogroup" aria-label="Speed">
+          <button type="button" role="radio" data-sp="25" aria-checked="false">Slow</button>
+          <button type="button" role="radio" data-sp="250" aria-checked="true">Medium</button>
+          <button type="button" role="radio" data-sp="2500" aria-checked="false">Fast</button>
+        </div>
+      </div>
+      <p class="hint" id="reduceNote" hidden>Reduced motion is on: Train runs 150 steps at a time and nothing animates on its own.</p>
+      <div class="readouts" aria-live="off">
+        <div class="ro"><span class="ro-k">step</span><span class="ro-v" id="roStep">0</span></div>
+        <div class="ro"><span class="ro-k">loss</span><span class="ro-v" id="roLoss">&ndash;</span></div>
+        <div class="ro"><span class="ro-k">train acc.</span><span class="ro-v" id="roAcc">&ndash;</span></div>
+        <div class="ro"><span class="ro-k" id="roTestK">fresh points</span><span class="ro-v" id="roTest">&ndash;</span></div>
+      </div>
+      <div class="predict card" id="predict">
+        <p class="q" id="predQ">Before you press Train: out of 24 different random starts, how many will reach 95% right within 1,500 steps?</p>
+        <div class="chips" id="predChips" role="radiogroup" aria-label="Your guess">
+          <button type="button" class="chip small" role="radio" data-g="0" aria-checked="false">Almost none</button>
+          <button type="button" class="chip small" role="radio" data-g="1" aria-checked="false">A few</button>
+          <button type="button" class="chip small" role="radio" data-g="2" aria-checked="false">About half</button>
+          <button type="button" class="chip small" role="radio" data-g="3" aria-checked="false">Most</button>
+          <button type="button" class="chip small" role="radio" data-g="4" aria-checked="false">Nearly all</button>
+        </div>
+        <p class="hint" id="predHint"></p>
+      </div>
+    </div>
+
+    <div class="col-net">
+      <figure class="card net-card">
+        <canvas id="net" role="img" aria-label="The network as a diagram. Each neuron is drawn as a small picture of what it responds to; lines between them are the weights."></canvas>
+        <figcaption class="cap" id="netCap">Each square is one neuron, drawn as what it says at every point of the plane. The last square is the network&rsquo;s answer.</figcaption>
+      </figure>
+      <figure class="card loss-card">
+        <canvas id="loss" role="img" aria-label="Loss on a logarithmic scale and accuracy, against training step."></canvas>
+        <figcaption class="cap">Loss (log scale) and accuracy by step. Grey curves are earlier runs. The dashed line at step 1,500 is where &ldquo;learned it&rdquo; is judged.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="controls card">
+    <div class="sliders">
+      <label class="sl"><span class="sl-top"><span>Neurons per layer</span><output id="oWidth" for="width">4</output></span>
+        <input id="width" type="range" min="1" max="12" step="1" value="4"></label>
+      <label class="sl"><span class="sl-top"><span>Hidden layers</span><output id="oDepth" for="depth">2</output></span>
+        <input id="depth" type="range" min="1" max="4" step="1" value="2"></label>
+      <div class="sl act"><span class="sl-top"><span>Activation</span></span>
+        <div class="seg" id="act" role="radiogroup" aria-label="Activation function">
+          <button type="button" role="radio" data-act="tanh" aria-checked="true">tanh</button>
+          <button type="button" role="radio" data-act="relu" aria-checked="false">ReLU</button>
+          <button type="button" role="radio" data-act="sigmoid" aria-checked="false">sigmoid</button>
+        </div>
+      </div>
+      <div class="sl seedrow"><label for="seed" class="sl-top"><span>Random start (seed)</span></label>
+        <div class="seedctl"><input id="seed" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric"><button id="newSeed" type="button" class="btn small" aria-label="Try another seed">Another</button></div>
+      </div>
+      <div class="sl lr">
+        <label for="lr" class="sl-top"><span>Learning rate (changes take effect at once, mid-training)</span><output id="oLr" for="lr">0.25</output></label>
+        <input id="lr" type="range" min="-2.5" max="0.5" step="0.01" value="-0.6">
+        <div class="ceil" id="ceil" aria-hidden="true"><div class="ceil-zone" id="ceilZone"></div><div class="ceil-tick" id="ceilTick"></div></div>
+        <p class="ceil-txt" id="ceilTxt">The ceiling is measured as it trains.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ ONE STEP, SLOWLY -->
+<section id="walk" class="block" aria-labelledby="h-walk">
+  <h2 id="h-walk">One learning step, in slow motion</h2>
+  <p class="intro">Training is the same five moves, repeated. The picture below is the network you are training, at its current weights. Pick a dot, then walk through one step: the dot goes in, the error is measured, the blame is passed backwards, every dot&rsquo;s blame is averaged, and every weight moves a little. It is easiest to read with a small network; <button type="button" class="linkbtn" id="shrink">shrink it to 3 neurons and 1 layer</button>.</p>
+
+  <div class="walk card">
+    <div class="walk-top">
+      <p class="snap" id="snapNote"></p>
+      <ol class="stages" id="stages">
+        <li><button type="button" data-st="0">1 Forward</button></li>
+        <li><button type="button" data-st="1">2 Loss</button></li>
+        <li><button type="button" data-st="2">3 Backward</button></li>
+        <li><button type="button" data-st="3">4 Average</button></li>
+        <li><button type="button" data-st="4">5 Update</button></li>
+      </ol>
+    </div>
+    <div class="walk-body">
+      <canvas id="walkNet" role="img" aria-label="The network with numbers for one data point, drawn for the current stage of the learning step."></canvas>
+      <div class="walk-side">
+        <canvas id="walkField" role="img" aria-label="The plane with all training points; the chosen point is ringed. Click or tap a point to choose it."></canvas>
+        <div class="pick">
+          <button id="prevPt" type="button" class="btn small" aria-label="Previous point">&larr;</button>
+          <span id="ptLabel">point 1</span>
+          <button id="nextPt" type="button" class="btn small" aria-label="Next point">&rarr;</button>
+        </div>
+      </div>
+    </div>
+    <div class="walk-text" id="walkText" aria-live="polite"></div>
+    <div class="walk-ctl">
+      <button id="wBack" type="button" class="btn">&larr; Back</button>
+      <button id="wNext" type="button" class="btn primary">Next &rarr;</button>
+      <button id="wPlay" type="button" class="btn" aria-pressed="false">Play</button>
+      <button id="wCommit" type="button" class="btn">Take this step for real</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ THE CEILING -->
+<section id="ceiling" class="block" aria-labelledby="h-ceil">
+  <h2 id="h-ceil">Why the learning rate has a ceiling</h2>
+  <p class="intro">Near the bottom of any smooth valley the loss looks like a bowl, <i>L</i> &asymp; &frac12;&lambda;<i>s</i>&sup2; along each direction, where &lambda; is how sharply it curves. One gradient step multiplies the distance <i>s</i> from the bottom by exactly (1 &minus; &eta;&lambda;). That shrinks if &eta;&lambda; is below 2, and grows if it is above. So no learning rate above 2/&lambda;<sub>max</sub> can settle into the bottom. That is an exact statement about a bowl. What a network does with it is the interesting part.</p>
+
+  <div class="two">
+    <figure class="card">
+      <canvas id="edge" role="img" aria-label="Learning rate times the sharpest curvature of the loss, against step, for the run in the lab, with a line at 2."></canvas>
+      <figcaption class="cap" id="edgeCap">Run the network in the lab. This plots &eta; times the sharpest curvature &lambda; of its loss, measured every few steps with an exact Hessian-vector product. The line at 2 is the ceiling.</figcaption>
+    </figure>
+    <figure class="card">
+      <canvas id="bowl" role="img" aria-label="The loss along the network's sharpest direction, with the steps of a twin run marked."></canvas>
+      <figcaption class="cap" id="bowlCap">The loss of this very network along its sharpest direction, and a parabola of the same curvature.</figcaption>
+    </figure>
+  </div>
+
+  <div class="card kick">
+    <div class="kick-top">
+      <p><b>The kick test.</b> Take the network as it is now, find its sharpest direction, and run gradient descent twice: from the weights, and from the weights nudged 10<sup>&minus;6</sup> along that direction. If the bowl picture holds, the gap should be multiplied by (1 &minus; &eta;&lambda;) each step.</p>
+      <button id="kickGo" type="button" class="btn primary">Run the kick test here</button>
+    </div>
+    <div class="two">
+      <canvas id="kickChart" role="img" aria-label="Size of the gap between the two runs, by step, for learning rates below and above the ceiling, with the predicted slopes dashed."></canvas>
+      <div id="kickTable" class="tbl-wrap"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CHECKS -->
+<section id="checks" class="block" aria-labelledby="h-checks">
+  <h2 id="h-checks">Is any of this true? Check it.</h2>
+  <p class="intro">Everything above is computed by one file of arithmetic, <code>nn.js</code>, written for this page. These are some of the ways it is checked, and each one runs on the network you have in the lab right now. The tests in the repository run the same checks over hundreds of networks.</p>
+
+  <div class="checks">
+    <article class="card chk" id="chk1">
+      <h3>1. The gradient is the gradient</h3>
+      <p>Backpropagation claims to know how the loss changes when any one weight is nudged. Nudge the weight both ways and measure instead.</p>
+      <button type="button" class="btn small" id="gcGo">Check 12 weights</button>
+      <div id="gcOut" class="out"></div>
+    </article>
+    <article class="card chk" id="chk2">
+      <h3>2. Halve the step, halve the error</h3>
+      <p>Gradient descent with a small learning rate &eta; is a crude way to follow a smooth path, the gradient flow. Halving &eta; should halve the distance to that path.</p>
+      <button type="button" class="btn small" id="flGo">Run &eta;, &eta;/2, &eta;/4, &eta;/8</button>
+      <canvas id="flowChart" role="img" aria-label="Loss against time for four learning rates and the gradient-flow limit."></canvas>
+      <div id="flOut" class="out"></div>
+    </article>
+    <article class="card chk" id="chk3">
+      <h3>3. XOR with two neurons, exactly</h3>
+      <p>Two ReLU neurons can compute XOR exactly: <i>f</i> = 1 &minus; ReLU(<i>x</i><sub>1</sub>+<i>x</i><sub>2</sub>) &minus; ReLU(&minus;<i>x</i><sub>1</sub>&minus;<i>x</i><sub>2</sub>). The loss at the four corners is zero, not small. Whether gradient descent finds it is another matter.</p>
+      <div id="xorTbl" class="out"></div>
+      <div class="btnrow"><button type="button" class="btn small" id="xorLoad">Put it in the lab</button> <button type="button" class="btn small" id="xorRun">Try 60 random starts</button></div>
+      <div id="xorOut" class="out"></div>
+    </article>
+    <article class="card chk" id="chk4">
+      <h3>4. Something that only moves because the steps are not tiny</h3>
+      <p>For a ReLU neuron, (incoming weights)&sup2; &minus; (outgoing weights)&sup2; is exactly constant under gradient flow, the limit of ever smaller steps. Under real steps it drifts, in proportion to &eta;, and the table shows how much. Other activations have no such law.</p>
+      <div id="balOut" class="out"></div>
+    </article>
+    <article class="card chk" id="chk5">
+      <h3>5. Real flowers</h3>
+      <p>100 irises measured by Edgar Anderson, published by R. A. Fisher in 1936: versicolor against virginica. The picture uses two of the four measurements; the check below uses all four.</p>
+      <button type="button" class="btn small" id="irisGo">Train on the irises, 12 starts</button>
+      <div id="irisOut" class="out"></div>
+    </article>
+    <article class="card chk" id="chk6">
+      <h3>6. The same answer everywhere</h3>
+      <p>The network, the data and the random numbers use only the arithmetic the language defines to the last bit (+, &minus;, &times;, &divide;, &radic;), with its own exp, tanh, sin and cos, so the same seed should give the same bits in any browser. This page ran three reference trainings when it loaded and compared them with Node&rsquo;s. I have tried Node and Chromium only. It matters most for the odds map: in its high-rate cells one seed&rsquo;s outcome hangs on the last bit of rounding, so a mismatch elsewhere would show up as different seeds, not as a different share.</p>
+      <div id="selfOut" class="out">Running&hellip;</div>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ THE LOTTERY -->
+<section id="lottery" class="block" aria-labelledby="h-lot">
+  <h2 id="h-lot">Training is a lottery with odds</h2>
+  <p class="intro">Everything above was one network from one random start. Start the same network from different random weights and it can end in a different place. Below, the setting from the lab is run 24 times, each with its own seed. Then a map of 40 seeds in every cell shows how the odds move with width and learning rate. &ldquo;Learned it&rdquo; always means by step 1,500: it is a budget, and some of the starts that miss it are only slow (see What this leaves out).</p>
+
+  <div class="card sheet-card">
+    <div class="sheet-top">
+      <div>
+        <p class="sheet-title" id="sheetTitle">24 starts of the network in the lab</p>
+        <p class="sheet-sub" id="sheetSub">Each square is the final picture of one seed after 1,500 steps.</p>
+      </div>
+      <div class="btnrow"><button id="sheetGo" type="button" class="btn primary">Run 24 starts</button><button id="sheetStop" type="button" class="btn" hidden>Cancel</button></div>
+    </div>
+    <div class="progress" id="sheetProg" hidden><div class="bar" id="sheetBar"></div></div>
+    <canvas id="sheet" role="img" aria-label="A grid of 24 small pictures, one per random seed, each the network's final colour field."></canvas>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </div>
+
+  <div class="card map-card">
+    <div class="map-top">
+      <p class="sheet-title">The odds map</p>
+      <div class="chips" id="mapSel" role="radiogroup" aria-label="Which map">
+        <button type="button" class="chip small" role="radio" data-map="spiral_tanh" aria-checked="true">Spiral, tanh</button>
+        <button type="button" class="chip small" role="radio" data-map="spiral_relu" aria-checked="false">Spiral, ReLU</button>
+        <button type="button" class="chip small" role="radio" data-map="moons_tanh" aria-checked="false">Moons, tanh</button>
+        <button type="button" class="chip small" role="radio" data-map="circles_tanh" aria-checked="false">Circles, tanh</button>
+      </div>
+    </div>
+    <canvas id="map" tabindex="0" role="img" aria-label="Heat map of how often training succeeded, by number of neurons per layer (rows) and learning rate (columns), 40 seeds per cell."></canvas>
+    <p class="cap" id="mapCap">Each cell is 40 runs of 1,500 steps, 2 hidden layers. Brightness is the share that reached 95% accuracy; red hatching is the share that blew up. The dashed line is where 2/&lambda; sits at the start (median of 20 seeds).</p>
+    <div class="cell-detail" id="cellDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============================================================ LIMITS -->
+<section id="limits" class="block" aria-labelledby="h-lim">
+  <h2 id="h-lim">What this leaves out</h2>
+  <div class="prose" id="limitsText"></div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p id="footSelf">&nbsp;</p>
+  <p>Written from scratch: no libraries, no network, no <code>Math.random</code>. Source, tests and sources are in the folder&rsquo;s README.</p>
+</footer>
+
+<script src="nn.js"></script>
+<script src="iris.js"></script>
+<script src="odds.js"></script>
+<script src="app.js"></script>
+<script src="extras.js"></script>
+</body>
+</html>

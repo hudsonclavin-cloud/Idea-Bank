@@ -1,0 +1,143 @@
+ODDS MAPS: n=100 points, data seed 1, 1500 full-batch steps, 40 weight seeds per cell,
+success = training accuracy >= 0.95 at the last step and no divergence. Cell shows learned/diverged out of 40.
+
+spiral, tanh, 2 hidden layers
+  width      0.03    0.06    0.12    0.25     0.5       1       2
+      2       0/0     0/0     0/0     0/0     0/0     0/3    0/40
+      3       0/0     0/0     2/0     7/0    15/0    5/12    0/40
+      4       0/0     3/0    17/0    26/0    34/0    9/24    0/40
+      5       0/0     1/0    15/0    32/0    36/0    7/28    0/40
+      6       1/0     8/0    27/0    35/0    38/0    7/31    0/40
+      8       3/0    24/0    37/0    40/0    36/4    3/36    0/40
+     10       5/0    32/0    39/0    40/0   30/10    3/37    0/40
+     12       5/0    36/0    39/0    40/0   26/14    0/40    0/40
+
+spiral, relu, 2 hidden layers
+  width      0.03    0.06    0.12    0.25     0.5       1       2
+      2       0/0     0/0     0/0     0/0     0/0     0/0     0/0
+      3       0/0     1/0     2/0     4/0     2/0     1/0     0/0
+      4       5/0     9/0    18/0    22/0    17/0     3/0     0/0
+      5       9/0    19/0    31/0    31/0    30/0    10/0     0/0
+      6      12/0    32/0    38/0    36/0    36/0    13/0     0/0
+      8      31/0    40/0    40/0    40/0    40/0    20/0     0/0
+     10      36/0    40/0    40/0    40/0    40/0    24/0     0/1
+     12      39/0    40/0    40/0    40/0    40/0    25/0     0/3
+
+moons, tanh, 2 hidden layers
+  width      0.03    0.06    0.12    0.25     0.5       1       2
+      2       3/0     9/0    14/0    19/0    24/0    23/3    0/40
+      3      11/0    20/0    26/0    31/0    36/0    38/1    0/40
+      4      15/0    31/0    37/0    39/0    40/0    38/2    0/40
+      5      19/0    37/0    38/0    40/0    40/0    37/3    0/40
+      6      22/0    36/0    39/0    39/0    40/0    39/1    0/40
+      8      27/0    39/0    40/0    40/0    40/0    35/5    0/40
+     10      35/0    40/0    40/0    40/0    40/0    38/2    0/40
+     12      38/0    40/0    40/0    40/0    40/0    36/4    0/40
+
+circles, tanh, 2 hidden layers
+  width      0.03    0.06    0.12    0.25     0.5       1       2
+      2       0/0     0/0     1/0    11/0    16/0     0/4    0/40
+      3      15/0    32/0    37/0    40/0    40/0   23/10    0/40
+      4      32/0    39/0    39/0    40/0    40/0   26/13    0/40
+      5      39/0    40/0    40/0    40/0    40/0    33/7    0/40
+      6      39/0    40/0    40/0    40/0    39/1   22/18    0/40
+      8      39/0    40/0    40/0    40/0    39/1   14/26    0/40
+     10      40/0    40/0    40/0    40/0    38/2   13/27    0/40
+     12      40/0    40/0    40/0    40/0    34/6   15/25    0/40
+
+THE CEILING 2/lambda: lambda = largest curvature of the loss (Hessian eigenvalue) at the starting weights.
+  spiral, tanh, 2 hidden layers, 40 seeds per width: lambda0 and the ceiling 2/lambda0 at the very start of training:
+  width  2: median lambda0 1.87 (min 1.07, max 6.60), median 2/lambda0 = 1.07
+  width  4: median lambda0 2.39 (min 1.12, max 6.79), median 2/lambda0 = 0.84
+  width  6: median lambda0 2.31 (min 1.44, max 5.68), median 2/lambda0 = 0.87
+  width  8: median lambda0 2.60 (min 1.47, max 4.94), median 2/lambda0 = 0.77
+  width 10: median lambda0 2.59 (min 1.77, max 4.59), median 2/lambda0 = 0.77
+  width 12: median lambda0 2.64 (min 1.69, max 4.14), median 2/lambda0 = 0.76
+
+BELOW AND ABOVE THE LINE: lr = x * 2/lambda0 per seed (lambda0 measured at that seed's start), spiral, width 8, 2 hidden layers,
+  1500 steps; learned / diverged out of 40.
+  tanh   x0.25: 39/0  x0.5: 35/5  x1: 20/20  x1.5: 1/39  x2: 1/39  x3: 0/40  x5: 0/40
+  relu   x0.25: 40/0  x0.5: 39/0  x1: 30/0  x1.5: 14/0  x2: 9/11  x3: 1/25  x5: 0/34
+
+THE EDGE: lr * lambda_t along a run (lambda_t measured every 10 steps), spiral, tanh, width 8, 2 hidden layers, 1500 steps.
+  lr 0.1: 20 runs survived, 0 diverged; median over the last 300 steps of lr*lambda: min 0.753, median 1.994, max 2.069; 16 of 20 within 1.9..2.1
+  lr 0.2: 20 runs survived, 0 diverged; median over the last 300 steps of lr*lambda: min 1.867, median 2.005, max 2.136; 13 of 20 within 1.9..2.1
+  lr 0.3: 20 runs survived, 0 diverged; median over the last 300 steps of lr*lambda: min 1.649, median 1.984, max 2.100; 17 of 20 within 1.9..2.1
+  lr 0.5: 17 runs survived, 3 diverged; median over the last 300 steps of lr*lambda: min 1.841, median 2.007, max 2.050; 15 of 17 within 1.9..2.1
+
+XOR, the four corners (+-1, +-1), ReLU/tanh, 5000 steps of lr 0.05, 100 seeds: reached loss < 1e-6
+  relu:  2 hidden: 33/100 (25-43%)  3 hidden: 75/100 (66-82%)  4 hidden: 91/100 (84-95%)  8 hidden: 100/100 (96-100%)
+  tanh:  2 hidden: 92/100 (85-96%)  3 hidden: 100/100 (96-100%)  4 hidden: 100/100 (96-100%)  8 hidden: 100/100 (96-100%)
+
+IRIS (versicolor vs virginica, 100 flowers): train accuracy after 3000 steps of lr 0.1, width 4, 1 hidden layer, tanh, 40 seeds
+  2 inputs (petal length, width): accuracy min 0.94, median 0.94, max 0.94; >= 95%: 0/40 (0-9%); diverged 0
+  4 inputs (all four measurements): accuracy min 0.97, median 0.98, max 0.98; >= 95%: 40/40 (91-100%); diverged 0
+
+DATA SEED: spiral, tanh, 2 hidden layers, 1500 steps, 40 seeds. The 100 points fixed (draw 1) vs drawn again for every seed.
+  width 3, lr 0.5: fixed data learned 15/40 (24-53%), diverged 0;  new data each seed: learned 23/40 (42-71%), diverged 0
+  width 4, lr 0.25: fixed data learned 26/40 (50-78%), diverged 0;  new data each seed: learned 24/40 (45-74%), diverged 0
+  width 4, lr 0.5: fixed data learned 34/40 (71-93%), diverged 0;  new data each seed: learned 34/40 (71-93%), diverged 0
+  width 6, lr 0.12: fixed data learned 27/40 (52-80%), diverged 0;  new data each seed: learned 29/40 (57-84%), diverged 0
+
+INITIAL SCALE: spiral, tanh, 2 hidden layers, 1500 steps, 40 seeds; every starting weight multiplied by the factor (1 = the recipe the page uses).
+  width 4, lr 0.25:  x0.25: 0/0  x0.5: 0/0  x1: 26/0  x2: 35/0  x4: 22/0   (learned/diverged of 40)
+  width 6, lr 0.12:  x0.25: 0/0  x0.5: 0/0  x1: 27/0  x2: 40/0  x4: 39/0   (learned/diverged of 40)
+
+INITIAL SCALE AND THE BUDGET: the same, width 4, rate 0.25, 2 hidden layers, 40 seeds, each run judged at several step counts.
+  x0.25: learned of 40 at 1500 steps: 0, 3000 steps: 20, 6000 steps: 39, 12000 steps: 39
+  x0.5: learned of 40 at 1500 steps: 0, 3000 steps: 27, 6000 steps: 36, 12000 steps: 40
+  x1: learned of 40 at 1500 steps: 26, 3000 steps: 30, 6000 steps: 38, 12000 steps: 39
+  x2: learned of 40 at 1500 steps: 35, 3000 steps: 39, 6000 steps: 40, 12000 steps: 40
+
+THE BUDGET: the left-hand cells of the map are short of steps, not unable. spiral, tanh, width 8, 2 hidden layers:
+  lr 0.03, 1500 steps: learned 3/40 (3-20%), diverged 0
+  lr 0.03, 6000 steps: learned 39/40 (87-100%), diverged 0
+  lr 0.06, 1500 steps: learned 24/40 (45-74%), diverged 0
+  lr 0.06, 3000 steps: learned 38/40 (83-99%), diverged 0
+
+THE OPENING CELL, MANY MORE STARTS: spiral, 2 hidden layers of 4, rate 0.25, seeds 1..1000, the same runs judged at several step budgets.
+  learned / blew up out of 1000 (95% interval on the learned share):
+  tanh   1500 steps: 514/0 (48-54%)  3000 steps: 806/0 (78-83%)  6000 steps: 928/0 (91-94%)  12000 steps: 971/0 (96-98%)
+        of the 486 seeds that had not learned it at 1500 steps, 457 had by 12000 steps (94%)
+        at 1500 steps: seeds 1..40 learned 26/40, seeds 41..1000 learned 488/960 (51%)
+  relu   1500 steps: 374/0 (34-40%)  3000 steps: 484/0 (45-51%)  6000 steps: 540/0 (51-57%)  12000 steps: 584/0 (55-61%)
+        of the 626 seeds that had not learned it at 1500 steps, 212 had by 12000 steps (34%)
+        at 1500 steps: seeds 1..40 learned 22/40, seeds 41..1000 learned 352/960 (37%)
+
+THE OPENING CELL, FRESH SEEDS: the same cell and the same rule, for seeds the 1,000 above did not use (seeds 1001 on).
+  learned / blew up (95% interval on the learned share):
+  tanh  seeds 1001..2000:  1500 steps: 582/0 (55-61%)  3000 steps: 817/0 (79-84%)  6000 steps: 926/0 (91-94%)  12000 steps: 978/0 (97-99%)
+        of the 418 seeds that had not learned it at 1500 steps, 396 had by 12000 steps (95%)
+        seeds 1001..6000 at 1500 steps: 2833/5000 (55-58%), blew up 0
+        seeds 1..6000 at 1500 steps: 3347/6000 (55-57%)
+        learned in each block of 1000 seeds, from seed 1: 514, 582, 586, 556, 565, 544
+  relu  seeds 1001..2000:  1500 steps: 423/0 (39-45%)  3000 steps: 513/0 (48-54%)  6000 steps: 580/0 (55-61%)  12000 steps: 612/0 (58-64%)
+        of the 577 seeds that had not learned it at 1500 steps, 196 had by 12000 steps (34%)
+        seeds 1001..4000 at 1500 steps: 1247/3000 (40-43%), blew up 0
+        seeds 1..4000 at 1500 steps: 1621/4000 (39-42%)
+        learned in each block of 1000 seeds, from seed 1: 374, 423, 410, 414
+
+THE KICK TEST ON THE OPENING CELL, MANY SEEDS: spiral, tanh, 2 hidden layers of 4, rate 0.25, seeds 1..240. At each step count the kick test
+  is run at 0.6 times the ceiling (12 steps, nudge 1e-6). miss = |measured per-step factor - (1 - lr*lambda)|; wrong = the shrinks/grows label
+  disagrees with the line; drift = relative change of lambda over the test itself.
+  step  300: median miss 0.3345, miss above 0.1 in 202/240, wrong label in 37/240, median drift 4.8%
+  step  750: median miss 0.2524, miss above 0.1 in 139/240, wrong label in 21/240, median drift 1.0%
+  step 1500: median miss 0.1391, miss above 0.1 in 123/240, wrong label in 15/240, median drift 0.5%
+  step 3000: median miss 0.1702, miss above 0.1 in 127/240, wrong label in 15/240, median drift 0.4%
+  step 6000: median miss 0.0007, miss above 0.1 in 93/240, wrong label in 11/240, median drift 0.2%
+  median miss over each block of 12 seeds, at 1500 steps: lowest 0.0054, median 0.1311, highest 0.6306 (20 blocks; seeds 1..12: 0.0085)
+  median miss over each block of 12 seeds, at 3000 steps: lowest 0.0011, median 0.2141, highest 0.5101 (20 blocks; seeds 1..12: 0.0011)
+
+BELOW AND ABOVE THE LINE, MORE SEEDS: as above (rate = x times each seed's own starting ceiling), spiral, width 8, 2 hidden layers, 1500 steps,
+  seeds 1..400; learned / blew up out of 400.
+  tanh   x0.5: 350/44  x1: 190/204  x1.5: 15/384  x2: 2/398
+  relu   x0.5: 393/0  x1: 289/0  x1.5: 155/26  x2: 74/97
+
+ROUNDING SENSITIVITY: every starting weight multiplied by 1 +- 1e-14 (random signs, a few dozen units in the last place), spiral, tanh/ReLU,
+  2 hidden layers, 1500 steps, seeds 1..200: how many seeds end with a different outcome (learned / not / blew up).
+  spiral tanh, width 4, rate 0.25: 5 of 200 changed (3%)
+  spiral relu, width 4, rate 0.25: 2 of 200 changed (1%)
+  spiral tanh, width 8, rate 0.5: 24 of 200 changed (12%)
+  spiral tanh, width 12, rate 0.5: 39 of 200 changed (20%)
+
+(total 900 s on 4 workers)
