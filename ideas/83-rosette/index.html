@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rosette</title>
+  <meta name="description" content="A round mirrored table, a bouncing blob called Pip, and a dial. Every bounce moves the same distance round the wall, so every shot is a chain of equal chords, and at the right aims a regular star. Tune the aim until the path threads the gems.">
+  <meta name="theme-color" content="#fff3e0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#160a33" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23241450'/%3E%3Cpolygon points='16,4 22,26 5,12 27,12 10,26' fill='none' stroke='%23ffb21f' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='4' r='3' fill='%23ff4fa3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="stage" role="img" aria-label="A round mirrored table with coloured gems. Pip, a small blob, waits at the bottom to be fired."></canvas>
+
+    <header class="hud" id="hud">
+      <div class="hud-l">
+        <div class="board" id="boardLabel">Board 1 <small>of 5</small></div>
+        <div class="sub" id="boardSub">par 1 &middot; 4 bounces</div>
+      </div>
+      <div class="hud-r">
+        <div class="score" id="scoreBox"><span id="score">0</span><small>pts</small></div>
+        <div class="stars" id="stars" aria-label="Stars so far"><b>★</b> 0 / 15</div>
+      </div>
+    </header>
+
+    <div class="tools" id="tools">
+      <button class="icon-btn" id="helpBtn" aria-label="How to play" title="How to play">?</button>
+      <button class="icon-btn" id="muteBtn" aria-label="Mute sound" aria-pressed="false" title="Sound (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16 9l6 6M22 9l-6 6"/></svg>
+      </button>
+      <button class="icon-btn calm" id="calmBtn" aria-label="Calm effects" aria-pressed="false" title="Calm effects: fewer particles, no shake, no glow bursts (C)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg>
+      </button>
+    </div>
+
+    <div class="coach" id="coach" role="status" aria-live="polite"></div>
+    <div class="banner" id="banner" aria-live="polite"></div>
+    <div class="sr" id="announce" role="status" aria-live="polite"></div>
+
+    <nav class="controls" id="controls" aria-label="Aim and fire">
+      <button class="nudge" id="nudgeL" aria-label="Aim a little to the left (left arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="fire" id="fireBtn"><span id="fireLabel">Fire</span><kbd>Space</kbd></button>
+      <button class="nudge" id="nudgeR" aria-label="Aim a little to the right (right arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="hint" id="hintBtn" title="Show a good shot (H). Using it caps the board at two stars.">Hint</button>
+    </nav>
+
+    <section class="overlay" id="intro" aria-labelledby="introTitle">
+      <div class="card">
+        <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".35" stop-color="#ffb21f"/><stop offset=".7" stop-color="#1fe0a5"/><stop offset="1" stop-color="#9d6bff"/></linearGradient></defs><polygon points="32,5 44,53 8,24 56,24 20,53" fill="none" stroke="url(#lg)" stroke-width="4.5" stroke-linejoin="round"/><circle cx="32" cy="5" r="5" fill="#ffe066" stroke="#2b1245" stroke-width="2"/></svg>
+        <h1 id="introTitle">Rosette</h1>
+        <p class="lede">Pip bounces round a mirrored table. Every bounce lands the same distance round the wall, so <b>every shot is a chain of equal chords that can close into a star</b>.</p>
+        <ol class="rules">
+          <li><b>Tune the aim.</b> Drag sideways, or use <kbd>&larr;</kbd> <kbd>&rarr;</kbd>. The dotted path is exactly where Pip will go.</li>
+          <li><b>Pip pops one colour in a row.</b> Touch a different colour and it stops.</li>
+          <li><b>Gems that touch pop together</b> when they match. Clear the board in as few shots as you can.</li>
+        </ol>
+        <button class="cta" id="startBtn">Play <kbd>Space</kbd></button>
+        <p class="fine">Where the screen has room for the dial, its gold stars mark the narrow aims where the path closes into a regular star (+500 if Pip gets all the way round). Sound starts quietly after your first tap; the wave button calms the effects.</p>
+      </div>
+    </section>
+
+    <section class="overlay hidden" id="summary" aria-labelledby="sumTitle">
+      <div class="card">
+        <h2 id="sumTitle">Run complete</h2>
+        <div class="sum-stats">
+          <div><b id="sumStars">0</b><span>of 15 stars</span></div>
+          <div><b id="sumScore">0</b><span>points</span></div>
+          <div><b id="sumBest">0</b><span>best run</span></div>
+        </div>
+        <p class="sum-note" id="sumNote"></p>
+        <div class="thumbs" id="thumbs" aria-label="The rosettes you drew"></div>
+        <button class="cta" id="againBtn">Play again <kbd>Space</kbd></button>
+      </div>
+    </section>
+
+    <noscript><p class="noscript">Rosette needs JavaScript to run.</p></noscript>
+  </main>
+
+  <script src="rosette.js"></script>
+  <script src="fx.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
